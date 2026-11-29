@@ -8,7 +8,7 @@ library(dplyr)
 library(tidyr)
 library(sf)
 
-census_key <- readLines("../../../repos/ds212-hw-alamb378/hw03/src/census_api_key")
+census_key <- readLines("../../ds212-portfolio-awaran-jpg/ica/census_api_key.txt")
 
 
 # Disable spherical geometry issues during spatial joins
