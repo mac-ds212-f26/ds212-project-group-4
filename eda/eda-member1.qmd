@@ -228,6 +228,8 @@ ggplot(data = atlanta_income) +
     plot.subtitle = element_text(size = 10, color = "grey30", margin = margin(b = 10)),
     legend.position = "right"
   )
+
+#ggsave("../figures/MI_tract_geo.png")
 ```
 
 
@@ -292,6 +294,8 @@ p_inc <- ggplot(atlanta_tracts) +
     title = "Redlining Legacy & Contemporary Income in Atlanta, GA",
     caption = "Source: tract_HRI_sf | Grey tracts indicate missing HRI scores or zero households"
   )
+
+#ggsave("../figures/MI_HRI_COMP_tract_geo.png")
 ```
 
 
@@ -365,6 +369,8 @@ ggplot(inc_valid) +
     subtitle = "Statistically significant spatial clustering of household income"
   ) +
   theme_void()
+
+#ggsave("../figures/MOR_tract_geo.png")
 ```
 
 
