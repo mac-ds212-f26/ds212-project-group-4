@@ -40,6 +40,7 @@ for (code in names(races)) {
 target_states <- c("GA", "MN", "MI", "MO", "LA", "PA")
 target_fips <- c(
   "13121", # Fulton County, GA (Atlanta) - add "13089" if you also want DeKalb
+  "27053", # Hennepin County, MN (Minneapolis)
   "27123", # Ramsey County, MN (St. Paul)
   "26163", # Wayne County, MI (Detroit)
   "29510", # St. Louis city, MO (Independent City)
@@ -47,7 +48,7 @@ target_fips <- c(
   "42003"  # Allegheny County, PA (Pittsburgh)
 )
 
-# 2. Example: Pull Tract-Level Data for Ramsey County (St. Paul, MN) with Geometry
+# 2. Pull Tract-Level Data with Geometry
 tract_raw <- get_acs(
   geography = "tract",
   variables = vars_to_pull,
@@ -57,7 +58,7 @@ tract_raw <- get_acs(
   output = "wide",
   key = census_key,
   geometry = TRUE # Downloads tract boundary polygons
-)%>%
+) %>%
   filter(substr(GEOID, 1, 5) %in% target_fips)
 
 # 1. Separate geometry so tidyr pivoting runs cleanly on a plain tibble
@@ -82,7 +83,7 @@ tract_clean <- tract_raw %>%
     county_fips = substr(GEOID, 1, 5),
     city = case_when(
       county_fips == "13121" ~ "Atlanta",
-      county_fips == "27123" ~ "St. Paul",
+      county_fips %in% c("27053", "27123") ~ "Twin Cities", # Combines Minneapolis & St. Paul
       county_fips == "26163" ~ "Detroit",
       county_fips == "29510" ~ "St. Louis",
       county_fips == "22071" ~ "New Orleans",
@@ -90,7 +91,7 @@ tract_clean <- tract_raw %>%
     ),
     race = recode(race_code, !!!races),
     mean_income = if_else(hh_count > 0, round(agg_inc / hh_count, 0), NA_real_)
-  )  |> 
+  ) |> 
   select(
     GEOID,
     city,
@@ -107,7 +108,7 @@ tract_clean <- tract_raw %>%
 tract_clean_sf <- tract_geom %>%
   right_join(tract_clean, by = "GEOID")
 
-#write_sf(tract_clean_sf, "../data/raw/clean_income_data.shp")
+#write_sf(tract_clean_sf, "../data/raw/clean_income_data_twincities.shp")
 
 #Try later
 
@@ -131,7 +132,7 @@ library(tidyr)
 library(foreign)
 
 
-income_data_sf <- read_sf("../data/raw/clean_income_data.shp")
+income_data_sf <- read_sf("../data/raw/clean_income_data_twincities.shp")
 
 historical_redlining_indacator <- read.dbf("../data/raw/HRI2020.dbf", as.is = TRUE)
 
@@ -140,7 +141,7 @@ tract_HRI_sf <- income_data_sf |>
               mutate(GEOID = GEOID20) |> 
               select(GEOID, HRI2020, RHRI2020), join_by(GEOID)
             )
-#write_sf(tract_HRI_sf, "../data/processed/tract_HRI_sf.shp")  
+#write_sf(tract_HRI_sf, "../data/processed/tract_HRI_twincities_sf.shp")  
 
 ```
 
