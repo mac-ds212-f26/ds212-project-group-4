@@ -370,8 +370,80 @@ ggplot(inc_valid) +
   ) +
   theme_void()
 
-#ggsave("../figures/MOR_tract_geo.png")
+#ggsave("../figures/MOR_MI_tract_geo.png")
 ```
 
 
+```{r}
+# --- A. Global Moran's I for Mean Household Income ---
+inc_valid <- atlanta_tracts %>% filter(!is.na(mean_inc))
 
+# Build Queen contiguity neighbors and row-standardized spatial weights (style = "W")
+nb_inc <- poly2nb(inc_valid, queen = TRUE)
+lw_inc <- nb2listw(nb_inc, style = "W", zero.policy = TRUE)
+
+# Run Global Moran's I test (analytical & Monte Carlo permutation)
+moran_inc <- moran.test(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
+print(moran_inc)
+
+# Optional: 999-simulation permutation test (robust to skewed income distributions)
+moran_inc_mc <- moran.mc(inc_valid$mean_inc, lw_inc, nsim = 999, zero.policy = TRUE)
+print(moran_inc_mc)
+
+# --- B. Global Moran's I for HRI2020 ---
+# Many suburban Fulton County tracts lack HOLC redlining grades (HRI2020 is NA)
+hri_valid <- atlanta_tracts %>% filter(!is.na(HRI2020))
+
+nb_hri <- poly2nb(hri_valid, queen = TRUE)
+lw_hri <- nb2listw(nb_hri, style = "W", zero.policy = TRUE)
+
+moran_hri <- moran.test(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
+print(moran_hri)
+
+# --- C. Bivariate Correlation Between HRI2020 and Mean Income ---
+both_valid <- atlanta_tracts %>% filter(!is.na(HRI2020), !is.na(mean_inc))
+cor.test(both_valid$HRI2020, both_valid$mean_inc, method = "spearman")
+```
+
+
+```{r}
+# Calculate Local Moran's I for HRI
+local_m <- localmoran(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
+
+# Classify tracts into LISA quadrants (significant at p < 0.05)
+hri_scaled <- scale(hri_valid$HRI2020)[, 1]
+lag_scaled <- lag.listw(lw_hri, hri_scaled, zero.policy = TRUE)
+p_vals     <- local_m[, "Pr(z != E(Ii))"]
+
+hri_valid <- hri_valid %>%
+  mutate(
+    lisa_cluster = case_when(
+      p_vals >= 0.05                     ~ "Not Significant",
+      hri_scaled > 0 & lag_scaled > 0    ~ "High-High (High HRI Cluster)",
+      hri_scaled < 0 & lag_scaled < 0    ~ "Low-Low (Low HRI Cluster)",
+      hri_scaled > 0 & lag_scaled < 0    ~ "High-Low (High Outlier)",
+      hri_scaled < 0 & lag_scaled > 0    ~ "Low-High (Low Outlier)"
+    )
+  )
+
+# Plot LISA Cluster Map
+ggplot(hri_valid) +
+  geom_sf(aes(fill = lisa_cluster), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High-High (High HRI Cluster)"   = "#2b5c8f",
+      "Low-Low (Low HRI Cluster)"     = "#d95f02",
+      "High-Low (High Outlier)"        = "#a6bddb",
+      "Low-High (Low Outlier)"         = "#fdb863",
+      "Not Significant"                = "grey90"
+    ),
+    name = "LISA Cluster (p < 0.05)"
+  ) +
+  labs(
+    title = "Local Moran's I (LISA) Clusters — HRI 2020",
+    subtitle = "Statistically significant spatial clustering of Historical Redlining Index"
+  ) +
+  theme_void()
+
+#ggsave("../figures/MOR_HRI_tract_geo.png")
+```
