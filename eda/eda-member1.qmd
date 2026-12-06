@@ -447,3 +447,145 @@ ggplot(hri_valid) +
 
 #ggsave("../figures/MOR_HRI_tract_geo.png")
 ```
+## Bivariate Moran's I Clusters --- HRI vs Income
+
+
+```{r}
+# 1. Filter to complete cases for spatial weights & Moran's I calculation
+biv_data <- atlanta_tracts %>%
+  filter(!is.na(HRI2020), !is.na(mean_inc))
+
+nb_biv <- poly2nb(biv_data, queen = TRUE)
+lw_biv <- nb2listw(nb_biv, style = "W", zero.policy = TRUE)
+
+# ==============================================================================
+# MAP 1: HRI 2020 (Focal) vs. Neighboring Mean Income (Lagged)
+# ==============================================================================
+set.seed(123)
+local_bv_1 <- localmoran_bv(
+  x           = biv_data$HRI2020,
+  y           = biv_data$mean_inc,
+  listw       = lw_biv,
+  nsim        = 999,
+  zero.policy = TRUE
+)
+
+hri_scaled     <- as.numeric(scale(biv_data$HRI2020))
+inc_scaled     <- as.numeric(scale(biv_data$mean_inc))
+lag_inc_scaled <- lag.listw(lw_biv, inc_scaled, zero.policy = TRUE)
+p_vals_1       <- local_bv_1[, "Pr(folded) Sim"]
+
+biv_results_1 <- biv_data %>%
+  st_drop_geometry() %>%
+  mutate(
+    biv_cluster_1 = case_when(
+      p_vals_1 >= 0.05                    ~ "Not Significant",
+      hri_scaled > 0 & lag_inc_scaled > 0 ~ "High HRI - High Income",
+      hri_scaled < 0 & lag_inc_scaled < 0 ~ "Low HRI - Low Income",
+      hri_scaled > 0 & lag_inc_scaled < 0 ~ "High HRI - Low Income",
+      hri_scaled < 0 & lag_inc_scaled > 0 ~ "Low HRI - High Income"
+    )
+  ) %>%
+  select(GEOID, biv_cluster_1)
+
+# Join back to ALL Fulton County census tracts so the full county geometry renders
+plot_df_1 <- atlanta_tracts %>%
+  left_join(biv_results_1, by = "GEOID") %>%
+  mutate(biv_cluster_1 = coalesce(biv_cluster_1, "No HRI / Missing Data"))
+
+ggplot(plot_df_1) +
+  geom_sf(aes(fill = biv_cluster_1), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High HRI - High Income" = "#a6bddb",
+      "Low HRI - Low Income"   = "#fdb863",
+      "High HRI - Low Income"  = "#d95f02",
+      "Low HRI - High Income"  = "#2b5c8f",
+      "Not Significant"        = "grey80",
+      "No HRI / Missing Data"  = "grey95"
+    ),
+    name = "Bivariate LISA (p < 0.05)"
+  ) +
+  labs(
+    title    = "Bivariate Local Moran's I — Atlanta Census Tracts",
+    subtitle = "Historic Redlining Indicator (HRI 2020) vs. Neighboring Mean Income"
+  ) +
+  theme_void()
+
+#ggsave("../figures/MOR_BIV_HRI_MI_tract_geo_new.png")
+
+
+# ==============================================================================
+# MAP 2: Mean Income (Focal) vs. Neighboring HRI 2020 (Lagged)
+# ==============================================================================
+set.seed(123)
+global_bv <- moran_bv(
+  x           = biv_data$mean_inc,
+  y           = biv_data$HRI2020,
+  listw       = lw_biv,
+  nsim        = 999
+)
+
+obs_I        <- global_bv$t0
+sim_I        <- global_bv$t
+p_val_global <- (sum(abs(sim_I) >= abs(obs_I)) + 1) / (length(sim_I) + 1)
+
+cat(sprintf(
+  "Global Bivariate Moran's I: %.4f (p = %.4f)\n",
+  obs_I, p_val_global
+))
+
+set.seed(123)
+local_bv_2 <- localmoran_bv(
+  x           = biv_data$mean_inc,
+  y           = biv_data$HRI2020,
+  listw       = lw_biv,
+  nsim        = 999,
+  zero.policy = TRUE
+)
+
+lag_hri_scaled <- lag.listw(lw_biv, hri_scaled, zero.policy = TRUE)
+p_vals_2       <- local_bv_2[, "Pr(folded) Sim"]
+
+biv_results_2 <- biv_data %>%
+  st_drop_geometry() %>%
+  mutate(
+    biv_cluster_2 = case_when(
+      p_vals_2 >= 0.05                    ~ "Not Significant",
+      inc_scaled > 0 & lag_hri_scaled > 0 ~ "High Income - High HRI",
+      inc_scaled < 0 & lag_hri_scaled < 0 ~ "Low Income - Low HRI",
+      inc_scaled > 0 & lag_hri_scaled < 0 ~ "High Income - Low HRI",
+      inc_scaled < 0 & lag_hri_scaled > 0 ~ "Low Income - High HRI"
+    )
+  ) %>%
+  select(GEOID, biv_cluster_2)
+
+# Join back to ALL Fulton County census tracts so the full county geometry renders
+plot_df_2 <- atlanta_tracts %>%
+  left_join(biv_results_2, by = "GEOID") %>%
+  mutate(biv_cluster_2 = coalesce(biv_cluster_2, "No HRI / Missing Data"))
+
+ggplot(plot_df_2) +
+  geom_sf(aes(fill = biv_cluster_2), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High Income - High HRI" = "#fdb863",
+      "Low Income - Low HRI"   = "#a6bddb",
+      "High Income - Low HRI"  = "#2b5c8f",
+      "Low Income - High HRI"  = "#d95f02",
+      "Not Significant"        = "grey80",
+      "No HRI / Missing Data"  = "grey95"
+    ),
+    name = "Bivariate LISA (p < 0.05)"
+  ) +
+  labs(
+    title    = "Bivariate Local Moran's I — Atlanta Census Tracts",
+    subtitle = sprintf(
+      "Mean Income vs. Neighboring HRI 2020 | Global I = %.3f (p = %.3f)",
+      obs_I, p_val_global
+    )
+  ) +
+  theme_void()
+
+#ggsave("../figures/MOR_BIV_MI_HRI_tract_geo_new.png")
+```
