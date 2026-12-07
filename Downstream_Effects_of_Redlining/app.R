@@ -23,7 +23,7 @@ sf_use_s2(FALSE)
 
 # Load pre-processed shapefile, combine Minneapolis & St. Paul into "Twin Cities",
 # and transform to WGS84 (EPSG:4326) for Leaflet
-tracts_sf <- read_sf("../../data/processed/tract_HRI_twincities_sf2.shp") %>%
+tracts_sf <- read_sf("../data/processed/tract_HRI_twincities_sf2.shp") %>%
   mutate(
     city = case_when(
       city %in% c("Minneapolis", "St. Paul", "Saint Paul", "St Paul") ~ "Twin Cities",
@@ -219,16 +219,16 @@ ui <- page_sidebar(
     ),
     nav_panel(
       "2. HRI vs. Income Side-by-Side",
-      card_body(
+      bslib::card_body(
         fill = FALSE,
-        layout_columns(
+        bslib::layout_columns(
           col_widths = c(6, 6),
-          card(
-            card_header("Historical Redlining Index (HRI 2020)"),
+          bslib::card(
+            bslib::card_header("Historical Redlining Index (HRI 2020)"),
             leafletOutput("map_sbs_hri", height = "580px")
           ),
-          card(
-            card_header("Mean Household Income"),
+          bslib::card(
+            bslib::card_header("Mean Household Income"),
             leafletOutput("map_sbs_inc", height = "580px")
           )
         )
