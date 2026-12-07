@@ -80,7 +80,7 @@ build_choropleth_leaflet <- function(df, pal, values, legend_title, labels) {
   labels      <- labels[keep]
 
   leaflet(df) %>%
-    addProviderTiles(providers$CartoDB.Positron) %>%
+    addProviderTiles("Esri.WorldStreetMap") %>%
     addPolygons(
       fillColor = ~fill_hex,
       fillOpacity = 0.78,
@@ -329,7 +329,7 @@ server <- function(input, output, session) {
     labels <- make_hover_labels(df)
 
     leaflet(df) %>%
-      addProviderTiles(providers$CartoDB.Positron) %>%
+      addProviderTiles("Esri.WorldStreetMap") %>%
       addPolygons(
         fillColor = ~pal(mean_inc),
         fillOpacity = 0.78,
@@ -371,7 +371,7 @@ server <- function(input, output, session) {
     labels <- make_hover_labels(df)
 
     leaflet(df) %>%
-      addProviderTiles(providers$CartoDB.Positron) %>%
+      addProviderTiles("Esri.WorldStreetMap") %>%
       addPolygons(
         fillColor = ~pal_hri(HRI2020),
         fillOpacity = 0.78,
@@ -404,7 +404,7 @@ server <- function(input, output, session) {
     labels <- make_hover_labels(df)
 
     leaflet(df) %>%
-      addProviderTiles(providers$CartoDB.Positron) %>%
+      addProviderTiles("Esri.WorldStreetMap") %>%
       addPolygons(
         fillColor = ~pal_inc(mean_inc),
         fillOpacity = 0.78,
