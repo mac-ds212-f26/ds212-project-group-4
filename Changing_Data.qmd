@@ -1,0 +1,233 @@
+---
+title: "Changing_Data"
+format: html
+---
+
+## Goal
+
+> Fix the combinded data to fix the missing HRI data for Minneapolis
+
+## Pulling Census data
+
+```{r}
+library(tidycensus)
+library(dplyr)
+library(tidyr)
+library(sf)
+library(foreign)
+
+census_key <- readLines("../../../repos/ds212-hw-alamb378/hw03/src/census_api_key")
+
+# Disable spherical geometry issues during spatial joins
+sf_use_s2(FALSE)
+
+# 1. Define Race Suffixes & Variables
+races <- c(
+  "A" = "White Alone",
+  "B" = "Black or African American Alone",
+  "C" = "American Indian and Alaska Native Alone",
+  "D" = "Asian Alone",
+  "E" = "Native Hawaiian and Other Pacific Islander Alone",
+  "F" = "Some Other Race Alone",
+  "G" = "Two or More Races",
+  "H" = "White Alone, Not Hispanic or Latino",
+  "I" = "Hispanic or Latino"
+)
+
+vars_to_pull <- c()
+for (code in names(races)) {
+  vars_to_pull <- c(
+    vars_to_pull,
+    setNames(paste0("B19013", code, "_001"), paste0("median_", code)),
+    setNames(paste0("B19025", code, "_001"), paste0("agg_inc_", code)),
+    setNames(paste0("B19001", code, "_001"), paste0("hh_count_", code))
+  )
+}
+
+target_states <- c("GA", "MN", "MI", "MO", "LA", "PA")
+target_fips <- c(
+  "13121", # Fulton County, GA (Atlanta)
+  "27053", # Hennepin County, MN (Minneapolis)
+  "27123", # Ramsey County, MN (St. Paul)
+  "26163", # Wayne County, MI (Detroit)
+  "29510", # St. Louis city, MO (Independent City)
+  "22071", # Orleans Parish, LA (New Orleans)
+  "42003"  # Allegheny County, PA (Pittsburgh)
+)
+
+# 2. Pull Tract-Level Data with Geometry
+tract_raw <- get_acs(
+  geography = "tract",
+  variables = vars_to_pull,
+  state = target_states,
+  year = 2024,
+  survey = "acs5",
+  output = "wide",
+  key = census_key,
+  geometry = TRUE
+) %>%
+  mutate(GEOID = trimws(as.character(GEOID))) %>%
+  filter(substr(GEOID, 1, 5) %in% target_fips)
+
+# Separate geometry so tidyr pivoting runs cleanly on a plain tibble
+tract_geom <- tract_raw %>%
+  select(GEOID, geometry)
+
+# 3. Clean and reshape the tabular data
+tract_clean <- tract_raw %>%
+  st_drop_geometry() %>%
+  select(GEOID, NAME, ends_with("E")) %>%
+  pivot_longer(
+    cols = starts_with(c("median_", "agg_inc_", "hh_count_")),
+    names_to = c("metric", "race_code"),
+    names_pattern = "^(median|agg_inc|hh_count)_([A-I])E$",
+    values_to = "value"
+  ) %>%
+  pivot_wider(
+    names_from = metric,
+    values_from = value
+  ) %>%
+  mutate(
+    county_fips = substr(GEOID, 1, 5),
+    city = case_when(
+      county_fips == "13121" ~ "Atlanta",
+      county_fips %in% c("27053", "27123") ~ "Twin Cities",
+      county_fips == "26163" ~ "Detroit",
+      county_fips == "29510" ~ "St. Louis",
+      county_fips == "22071" ~ "New Orleans",
+      county_fips == "42003" ~ "Pittsburgh"
+    ),
+    race = recode(race_code, !!!races),
+    mean_income = if_else(hh_count > 0, round(agg_inc / hh_count, 0), NA_real_)
+  ) |>
+  select(
+    GEOID,
+    city,
+    county_fips,
+    tract_name = NAME,
+    race_code,
+    race,
+    households = hh_count,
+    median_income = median,
+    mean_income
+  )
+
+# 4. Re-attach geometry and save raw shapefile
+tract_clean_sf <- tract_geom %>%
+  right_join(tract_clean, by = "GEOID")
+
+#write_sf(tract_clean_sf, "../data/raw/clean_income_data_twincities.shp", delete_layer = TRUE)
+```
+
+## Adding HRI data
+
+```{r}
+library(tigris)
+
+options(tigris_use_cache = TRUE)
+sf_use_s2(FALSE)
+
+income_data_sf <- read_sf("../data/raw/clean_income_data_twincities.shp") %>%
+  mutate(GEOID = trimws(as.character(GEOID)))
+
+# Clean HRI2020 table (ensure 11-character zero-padded string GEOID & no duplicate rows)
+historical_redlining_indicator <- read.dbf("../data/raw/HRS2020B.dbf", as.is = TRUE) %>%
+  mutate(
+    GEOID = sprintf("%011s", trimws(as.character(GEOID20))),
+    HRI2020 = as.numeric(HRS2020),
+    RHRI2020 = as.numeric(RHRS20)
+  ) %>%
+  group_by(GEOID) %>%
+  summarise(
+    HRI2020  = mean(HRI2020, na.rm = TRUE),
+    RHRI2020 = mean(RHRI2020, na.rm = TRUE),
+    .groups  = "drop"
+  ) %>%
+  mutate(
+    HRI2020  = ifelse(is.nan(HRI2020), NA_real_, HRI2020),
+    RHRI2020 = ifelse(is.nan(RHRI2020), NA_real_, RHRI2020)
+  )
+
+# Direct GEOID join
+tract_HRI_sf <- income_data_sf |>
+  left_join(historical_redlining_indicator, by = "GEOID")
+
+# Spatial fallback for any 2024 Minneapolis/metro tracts whose GEOID changed since 2020:
+# Match tract interior points to 2020 Census tract polygons joined with HRI2020
+missing_geoids <- tract_HRI_sf %>%
+  st_drop_geometry() %>%
+  filter(is.na(HRI2020)) %>%
+  distinct(GEOID) %>%
+  pull(GEOID)
+
+if (length(missing_geoids) > 0) {
+  tracts_2020_mn <- tracts(state = "MN", county = c("053", "123"), year = 2020, cb = TRUE) %>%
+    mutate(GEOID20 = trimws(as.character(GEOID))) %>%
+    inner_join(historical_redlining_indicator, by = c("GEOID20" = "GEOID")) %>%
+    st_transform(st_crs(tract_HRI_sf)) %>%
+    select(HRI2020_2020 = HRI2020, RHRI2020_2020 = RHRI2020)
+
+  fallback_lookup <- tract_HRI_sf %>%
+    filter(GEOID %in% missing_geoids) %>%
+    group_by(GEOID) %>%
+    slice(1) %>%
+    ungroup() %>%
+    st_point_on_surface() %>%
+    st_join(tracts_2020_mn, join = st_within) %>%
+    st_drop_geometry() %>%
+    filter(!is.na(HRI2020_2020)) %>%
+    select(GEOID, HRI2020_2020, RHRI2020_2020)
+
+  tract_HRI_sf <- tract_HRI_sf %>%
+    left_join(fallback_lookup, by = "GEOID") %>%
+    mutate(
+      HRI2020  = coalesce(HRI2020, HRI2020_2020),
+      RHRI2020 = coalesce(RHRI2020, RHRI2020_2020)
+    ) %>%
+    select(-HRI2020_2020, -RHRI2020_2020)
+}
+
+# Verify Minneapolis (27053) & St. Paul (27123) HRI coverage before saving
+tract_HRI_sf %>%
+  st_drop_geometry() %>%
+  filter(city == "Twin Cities") %>%
+  group_by(cnty_fp) %>%
+  summarise(
+    total_tracts = n_distinct(GEOID),
+    tracts_with_hri = n_distinct(GEOID[!is.na(HRI2020)])
+  ) %>%
+  print()
+
+
+
+#write_sf(tract_HRI_sf, "../data/processed/tract_HRI_twincities_sf2.shp", delete_layer = TRUE)
+```
+
+## Checking if there is HRI data for Minneapolis 
+
+
+```{r}
+ggplot() +
+  geom_sf(data = tract_HRI_sf %>% filter(city == "Twin Cities"), aes(fill = HRI2020), color = "white", linewidth = 0.2) +
+  geom_sf(data = tract_clean_sf %>% filter(city == "Twin Cities"), fill = NA, color = "black", linewidth = 0.7) +
+  scale_fill_viridis_c(
+    option = "magma",
+    direction = -1,
+    limits = c(1, 4),
+    name = "HRI Score\n(1 = Best, 4 = Hazardous)"
+  ) +
+  labs(
+    title = "Historic Redlining Indicator (HRI) — Minneapolis, MN",
+    subtitle = "2020 Census Tracts overlaid with HOLC-graded areas (NANDA Study 141121)",
+    caption = "Source: NANDA / ICPSR Study 141121 & U.S. Census TIGER/Line"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    plot.subtitle = element_text(size = 10, margin = margin(b = 10)),
+    legend.position = "right"
+  )
+```
+
+
+
