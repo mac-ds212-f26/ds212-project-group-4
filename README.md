@@ -12,7 +12,7 @@
 ## What steps need to be taken to run the code contained in this GitHub repository? Think about the steps you did at the beginning of the semester to prepare your machine for class.
 
 
-** For final version, you should open project.Rproj and find Downstream_Effects_of_Redlining folder to open in R and then explore our shiny app. **
+**For final version, you should open project.Rproj and find Downstream_Effects_of_Redlining folder to open in R and then explore our shiny app.**
 
 
 ## What does the expected output look like? You can use one or more screenshots of the main features.
