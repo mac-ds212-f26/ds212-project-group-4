@@ -23,7 +23,7 @@ sf_use_s2(FALSE)
 
 # Load pre-processed shapefile, combine Minneapolis & St. Paul into "Twin Cities",
 # and transform to WGS84 (EPSG:4326) for Leaflet
-tracts_sf <- read_sf("../data/processed/tract_HRI_twincities_sf2.shp") %>%
+tracts_sf <- read_sf("../data/processed/tract_HRI_cities_sf.shp") %>%
   mutate(
     city = case_when(
       city %in% c("Minneapolis", "St. Paul", "Saint Paul", "St Paul") ~ "Twin Cities",

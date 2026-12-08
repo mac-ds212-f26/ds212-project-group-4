@@ -127,11 +127,11 @@ library(tigris)
 options(tigris_use_cache = TRUE)
 sf_use_s2(FALSE)
 
-income_data_sf <- read_sf("../data/raw/clean_income_data_twincities.shp") %>%
+income_data_sf <- read_sf("data/processed/tract_HRI_cities_sf.shp") %>%
   mutate(GEOID = trimws(as.character(GEOID)))
 
 # Clean HRI2020 table (ensure 11-character zero-padded string GEOID & no duplicate rows)
-historical_redlining_indicator <- read.dbf("../data/raw/HRS2020B.dbf", as.is = TRUE) %>%
+historical_redlining_indicator <- read.dbf("data/raw/HRS2020B.dbf", as.is = TRUE) %>%
   mutate(
     GEOID = sprintf("%011s", trimws(as.character(GEOID20))),
     HRI2020 = as.numeric(HRS2020),

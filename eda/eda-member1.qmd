@@ -4,17 +4,18 @@ title: "Andrew Lamb EDA"
 
 ```{r}
 library(tidycensus)
+library(tigris)
+library(sf)
 library(dplyr)
 library(tidyr)
-library(sf)
+library(purrr)
 
-census_key <- readLines("../../ds212-portfolio-awaran-jpg/ica/census_api_key.txt")
+census_key <- readLines("../../../repos/ds212-hw-alamb378/hw03/src/census_api_key")
 
-
-# Disable spherical geometry issues during spatial joins
+options(tigris_use_cache = TRUE)
 sf_use_s2(FALSE)
 
-# 1. Define Race Suffixes & Variables (Same as before)
+# 1. Define Race Suffixes & Variables
 races <- c(
   "A" = "White Alone",
   "B" = "Black or African American Alone",
@@ -37,38 +38,116 @@ for (code in names(races)) {
   )
 }
 
-target_states <- c("GA", "MN", "MI", "MO", "LA", "PA")
+target_states <- c("GA", "MN", "MI", "MO", "LA", "PA", "NY", "IL", "CA", "MA", "WI", "MD")
+
 target_fips <- c(
-  "13121", # Fulton County, GA (Atlanta) - add "13089" if you also want DeKalb
+  "13121", # Fulton County, GA (Atlanta)
+  "13089", # DeKalb County, GA (Atlanta)
   "27053", # Hennepin County, MN (Minneapolis)
   "27123", # Ramsey County, MN (St. Paul)
   "26163", # Wayne County, MI (Detroit)
   "29510", # St. Louis city, MO (Independent City)
   "22071", # Orleans Parish, LA (New Orleans)
-  "42003"  # Allegheny County, PA (Pittsburgh)
+  "42003", # Allegheny County, PA (Pittsburgh)
+  "36061", # New York County (Manhattan)
+  "36047", # Kings County (Brooklyn)
+  "36081", # Queens County (Queens)
+  "36005", # Bronx County (The Bronx)
+  "36085", # Richmond County (Staten Island)
+  "17031", # Cook County, IL (Chicago)
+  "17043", # DuPage County, IL (O'Hare portion of Chicago)
+  "06037", # Los Angeles County, CA (Los Angeles)
+  "42101", # Philadelphia County, PA (Philadelphia)
+  "06075", # San Francisco County, CA (San Francisco)
+  "25025", # Suffolk County, MA (Boston)
+  "06073", # San Diego County, CA (San Diego)
+  "55079", # Milwaukee County, WI (Milwaukee)
+  "24510"  # Baltimore City, MD (Independent city)
 )
 
-# 2. Pull Tract-Level Data with Geometry
-tract_raw <- get_acs(
-  geography = "tract",
-  variables = vars_to_pull,
-  state = target_states,
-  year = 2024,
-  survey = "acs5",
-  output = "wide",
-  key = census_key,
-  geometry = TRUE # Downloads tract boundary polygons
-) %>%
-  filter(substr(GEOID, 1, 5) %in% target_fips)
+# 2. Pull Official City Boundaries (7-digit Place GEOIDs prevent name collisions)
+# e.g., avoids pulling "San Diego, TX" or "Los Angeles" unincorporated areas
+target_place_geoids <- c(
+  "1304000", # Atlanta, GA
+  "2743000", # Minneapolis, MN
+  "2758000", # St. Paul, MN
+  "2622000", # Detroit, MI
+  "2965000", # St. Louis, MO
+  "2255000", # New Orleans, LA
+  "4261000", # Pittsburgh, PA
+  "3651000", # New York, NY
+  "1714000", # Chicago, IL
+  "0644000", # Los Angeles, CA
+  "4260000", # Philadelphia, PA
+  "0667000", # San Francisco, CA
+  "2507000", # Boston, MA
+  "0666000", # San Diego, CA
+  "5553000", # Milwaukee, WI
+  "2404000"  # Baltimore, MD
+)
 
-# 1. Separate geometry so tidyr pivoting runs cleanly on a plain tibble
-tract_geom <- tract_raw %>%
+city_boundaries <- places(state = target_states, year = 2024, cb = TRUE) %>%
+  filter(GEOID %in% target_place_geoids) %>%
+  mutate(
+    city = case_when(
+      GEOID %in% c("2743000", "2758000") ~ "Twin Cities", # Combine Minneapolis & St. Paul
+      TRUE ~ NAME
+    )
+  ) %>%
+  select(city, geometry)
+# Helper dataframe of your target states and 3-digit county codes
+county_list <- tibble(fips = target_fips) %>%
+  mutate(
+    state = substr(fips, 1, 2),
+    county = substr(fips, 3, 5)
+  )
+
+
+
+# 3. Pull Tract-Level Data with Geometry 
+tract_raw <- map2_dfr(
+  county_list$state,
+  county_list$county,
+  ~ {
+    Sys.sleep(0.5) # Brief pause to avoid Census API rate limits
+    get_acs(
+      geography = "tract",
+      variables = vars_to_pull,
+      state = .x,
+      county = .y,
+      year = 2024,
+      survey = "acs5",
+      output = "wide",
+      key = census_key,
+      geometry = TRUE,
+      cb = TRUE # Uses lighter cartographic boundaries (faster, matches places())
+    )
+  }
+)
+
+# Match Coordinate Reference Systems (CRS) before spatial join
+city_boundaries <- st_transform(city_boundaries, st_crs(tract_raw))
+
+# 4. Keep ONLY tracts whose interior point falls inside city limits
+# st_join with inner join (left = FALSE) drops all suburban tracts and attaches 'city'
+tract_in_cities <- tract_raw %>%
+  st_point_on_surface() %>%
+  st_join(city_boundaries, join = st_within, left = FALSE) %>%
+  st_drop_geometry() %>%
+  select(GEOID, city)
+
+# Filter original polygons to matched city tracts
+tract_raw_cities <- tract_raw %>%
+  inner_join(tract_in_cities, by = "GEOID")
+
+# 5. Separate geometry for later re-attachment
+tract_geom <- tract_raw_cities %>%
   select(GEOID, geometry)
 
-# 2. Clean and reshape the tabular data
-tract_clean <- tract_raw %>%
+# 6. Clean and reshape the tabular data
+tract_clean <- tract_raw_cities %>%
   st_drop_geometry() %>%
-  select(GEOID, NAME, ends_with("E")) %>%
+  select(GEOID, city, NAME, ends_with("E")) %>%
   pivot_longer(
     cols = starts_with(c("median_", "agg_inc_", "hh_count_")),
     names_to = c("metric", "race_code"),
@@ -81,17 +160,9 @@ tract_clean <- tract_raw %>%
   ) %>%
   mutate(
     county_fips = substr(GEOID, 1, 5),
-    city = case_when(
-      county_fips == "13121" ~ "Atlanta",
-      county_fips %in% c("27053", "27123") ~ "Twin Cities", # Combines Minneapolis & St. Paul
-      county_fips == "26163" ~ "Detroit",
-      county_fips == "29510" ~ "St. Louis",
-      county_fips == "22071" ~ "New Orleans",
-      county_fips == "42003" ~ "Pittsburgh"
-    ),
     race = recode(race_code, !!!races),
     mean_income = if_else(hh_count > 0, round(agg_inc / hh_count, 0), NA_real_)
-  ) |> 
+  ) %>%
   select(
     GEOID,
     city,
@@ -104,11 +175,11 @@ tract_clean <- tract_raw %>%
     mean_income
   )
 
-# 3. Re-attach geometry if you are mapping or doing spatial joins
+# 7. Re-attach geometry if mapping
 tract_clean_sf <- tract_geom %>%
   right_join(tract_clean, by = "GEOID")
 
-#write_sf(tract_clean_sf, "../data/raw/clean_income_data_twincities.shp")
+#write_sf(tract_clean_sf, "../data/raw/clean_income_data_cities.shp")
 
 #Try later
 
@@ -132,17 +203,21 @@ library(tidyr)
 library(foreign)
 
 
-income_data_sf <- read_sf("../data/raw/clean_income_data_twincities.shp")
+income_data_sf <- read_sf("../data/raw/clean_income_data_cities.shp") %>%
+  mutate(GEOID = trimws(as.character(GEOID)))
 
-historical_redlining_indacator <- read.dbf("../data/raw/HRI2020.dbf", as.is = TRUE)
+historical_redlining_indicator <- read.dbf("../data/raw/HRI2020.dbf", as.is = TRUE) %>%
+  mutate(GEOID = sprintf("%011s", trimws(as.character(GEOID20)))) %>%
+  group_by(GEOID) %>%
+  summarise(
+    HRI2020  = mean(as.numeric(HRI2020), na.rm = TRUE),
+    RHRI2020 = mean(as.numeric(RHRI2020), na.rm = TRUE),
+    .groups  = "drop"
+  )
 
-tract_HRI_sf <- income_data_sf |> 
-  left_join(historical_redlining_indacator |> 
-              mutate(GEOID = GEOID20) |> 
-              select(GEOID, HRI2020, RHRI2020), join_by(GEOID)
-            )
-#write_sf(tract_HRI_sf, "../data/processed/tract_HRI_twincities_sf.shp")  
-
+tract_HRI_sf <- income_data_sf %>%
+  left_join(historical_redlining_indicator, by = "GEOID")
+#write_sf(tract_HRI_sf, "../data/processed/tract_HRI_cities_sf.shp")  
 ```
 
 
@@ -157,7 +232,7 @@ library(scales)
 library(patchwork)
 library(spdep)
 
-tracts_sf <- read_sf("../data/processed/tract_HRI_sf.shp")
+tracts_sf <- read_sf("../data/processed/tract_HRI_cities_sf.shp")
 
 # 1. Read the .dbf file directly (automatically converts '****' to NA)
 #df <- read.dbf("../data/processed/tract_HRI_sf.dbf", as.is = TRUE)
