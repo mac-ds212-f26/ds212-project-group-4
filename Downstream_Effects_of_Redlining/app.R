@@ -15,11 +15,28 @@ library(scales)
 library(spdep)
 library(leaflet)
 library(htmltools)
-library(bsicons)
 library(ggplot2)
 
 # Disable spherical geometry issues during spatial weights calculation
 sf_use_s2(FALSE)
+
+# ------------------------------------------------------------------------------
+# GGTROUT "BROOK" PALETTE SETUP
+# ------------------------------------------------------------------------------
+# Remove library(ggtrout) and define the ggtrout "brook" hex vectors directly
+brook_qual <- c("#364B44", "#6B8E78", "#A3B899", "#E8DFC5", "#E8985E", "#D14928", "#8C2318") # brook1
+brook_mono <- colorRampPalette(c("#F2EFE9", "#9FB8AD", "#4A7263", "#1F3B32"))(100)          # brook2
+brook_div  <- colorRampPalette(c("#2F5A4E", "#8FB0A1", "#F2EFE9", "#E3794B", "#9E2A1C"))(100) # brook3
+
+# Anchor colors extracted from brook1 for consistent UI, Leaflet, and ggplot2 styling
+col_high_primary <- brook_qual[1] # Deep brook trout forest-slate (#364B44)
+col_low_primary  <- brook_qual[6] # Brook trout fin orange-red (#D14928)
+col_high_soft    <- brook_qual[2] # Muted stream sage (#6B8E78)
+col_low_soft     <- brook_qual[5] # Warm belly amber (#E8985E)
+col_accent_mid   <- brook_qual[3] # Soft moss (#A3B899)
+col_neutral      <- "#d9d9d9"
+col_missing      <- "#f2f2f2"
+
 
 # Load pre-processed shapefile, combine Minneapolis & St. Paul into "Twin Cities",
 # and transform to WGS84 (EPSG:4326) for Leaflet
@@ -83,14 +100,14 @@ build_choropleth_leaflet <- function(df, pal, values, legend_title, labels) {
     addProviderTiles("Esri.WorldStreetMap") %>%
     addPolygons(
       fillColor = ~fill_hex,
-      fillOpacity = 0.78,
+      fillOpacity = 0.82,
       color = "#ffffff",
       weight = 0.8,
       opacity = 1,
       highlightOptions = highlightOptions(
         weight = 2.5,
         color = "#222222",
-        fillOpacity = 0.92,
+        fillOpacity = 0.94,
         bringToFront = TRUE
       ),
       label = labels,
@@ -104,7 +121,7 @@ build_choropleth_leaflet <- function(df, pal, values, legend_title, labels) {
       colors = pal(levels(values)),
       labels = levels(values),
       title = legend_title,
-      opacity = 0.85
+      opacity = 0.88
     )
 }
 
@@ -119,20 +136,15 @@ build_moran_scatterplot <- function(x_scaled, lag_scaled, cluster_vec,
   ) %>%
     filter(!is.na(x), !is.na(y))
 
-  # Compute quadrant label coordinates cleanly inside plot bounds
   x_rng <- range(plot_df$x, na.rm = TRUE)
   y_rng <- range(plot_df$y, na.rm = TRUE)
 
   ggplot(plot_df, aes(x = x, y = y, color = cluster)) +
-    # Quadrant dividers at (0, 0)
     geom_hline(yintercept = 0, linetype = "dashed", color = "#666666", linewidth = 0.6) +
     geom_vline(xintercept = 0, linetype = "dashed", color = "#666666", linewidth = 0.6) +
-    # Scatter points
-    geom_point(alpha = 0.8, size = 2.4) +
-    # OLS slope equals Global Moran's I
+    geom_point(alpha = 0.85, size = 2.4) +
     geom_smooth(method = "lm", se = FALSE, color = "#111111", linewidth = 0.9) +
     scale_color_manual(values = palette_map, name = "LISA Cluster") +
-    # Subtle quadrant corner annotations
     annotate("text", x = x_rng[2] * 0.85, y = y_rng[2] * 0.92, label = "High-High",
              color = "#555555", fontface = "bold", size = 3.2) +
     annotate("text", x = x_rng[1] * 0.85, y = y_rng[1] * 0.92, label = "Low-Low",
@@ -175,12 +187,38 @@ build_connected_weights <- function(sf_sub) {
   )
 }
 
+inline_stat_card <- function(title, value, subtitle, theme = "primary") {
+  bslib::card(
+    class = paste0("text-bg-", theme, " mb-2"),
+    bslib::card_body(
+      padding = "12px",
+      div(
+        style = "font-size: 1.575rem; font-weight: 600; line-height: 1.25;",
+        div(title),
+        div(style = "margin-top: 2px;", value)
+      ),
+      div(
+        style = "font-size: 1.275rem; opacity: 0.9; margin-top: 6px; line-height: 1.3;",
+        subtitle
+      )
+    )
+  )
+}
+
 # ------------------------------------------------------------------------------
 # UI
 # ------------------------------------------------------------------------------
 ui <- page_sidebar(
   title = "Historical Redlining & Contemporary Income Explorer",
-  theme = bs_theme(bootswatch = "flatly"),
+  theme = bs_theme(
+    bootswatch = "flatly",
+    primary    = col_high_primary,
+    secondary  = col_high_soft,
+    warning    = col_low_primary,
+    danger     = col_low_primary,
+    info       = col_high_soft,
+    success    = col_accent_mid
+  ),
 
   sidebar = sidebar(
     width = 300,
@@ -212,7 +250,7 @@ ui <- page_sidebar(
   navset_card_underline(
     nav_panel(
       "1. Mean Income",
-      card_body(
+      bslib::card_body(
         fill = FALSE,
         leafletOutput("map_income", height = "650px")
       )
@@ -236,10 +274,10 @@ ui <- page_sidebar(
     ),
     nav_panel(
       "3. Univariate LISA (Income)",
-      card_body(
+      bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_moran_inc"),
-        layout_columns(
+        bslib::layout_columns(
           col_widths = c(7, 5),
           leafletOutput("map_lisa_inc", height = "540px"),
           plotOutput("plot_moran_inc", height = "540px")
@@ -248,10 +286,10 @@ ui <- page_sidebar(
     ),
     nav_panel(
       "4. Univariate LISA (HRI 2020)",
-      card_body(
+      bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_moran_hri"),
-        layout_columns(
+        bslib::layout_columns(
           col_widths = c(7, 5),
           leafletOutput("map_lisa_hri", height = "540px"),
           plotOutput("plot_moran_hri", height = "540px")
@@ -260,10 +298,10 @@ ui <- page_sidebar(
     ),
     nav_panel(
       "5. Bivariate LISA: HRI -> Neighbor Income",
-      card_body(
+      bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_biv_1"),
-        layout_columns(
+        bslib::layout_columns(
           col_widths = c(7, 5),
           leafletOutput("map_biv_1", height = "540px"),
           plotOutput("plot_biv_1", height = "540px")
@@ -272,10 +310,10 @@ ui <- page_sidebar(
     ),
     nav_panel(
       "6. Bivariate LISA: Income -> Neighbor HRI",
-      card_body(
+      bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_biv_2"),
-        layout_columns(
+        bslib::layout_columns(
           col_widths = c(7, 5),
           leafletOutput("map_biv_2", height = "540px"),
           plotOutput("plot_biv_2", height = "540px")
@@ -284,6 +322,7 @@ ui <- page_sidebar(
     )
   )
 )
+
 # ------------------------------------------------------------------------------
 # SERVER
 # ------------------------------------------------------------------------------
@@ -314,16 +353,16 @@ server <- function(input, output, session) {
   })
 
   # ----------------------------------------------------------------------------
-  # MAP 1: Mean Household Income Choropleth
+  # MAP 1: Mean Household Income Choropleth (brook2 monochromatic)
   # ----------------------------------------------------------------------------
   output$map_income <- renderLeaflet({
     df <- city_tracts()
 
     pal <- colorNumeric(
-      palette = "magma",
+      palette = brook_mono,
       domain = df$mean_inc,
-      reverse = TRUE,
-      na.color = "#d9d9d9"
+      reverse = FALSE,
+      na.color = col_neutral
     )
 
     labels <- make_hover_labels(df)
@@ -332,14 +371,14 @@ server <- function(input, output, session) {
       addProviderTiles("Esri.WorldStreetMap") %>%
       addPolygons(
         fillColor = ~pal(mean_inc),
-        fillOpacity = 0.78,
+        fillOpacity = 0.82,
         color = "#ffffff",
         weight = 0.8,
         opacity = 1,
         highlightOptions = highlightOptions(
           weight = 2.5,
           color = "#222222",
-          fillOpacity = 0.92,
+          fillOpacity = 0.94,
           bringToFront = TRUE
         ),
         label = labels
@@ -350,22 +389,22 @@ server <- function(input, output, session) {
         values = ~mean_inc,
         title = "Mean Income",
         labFormat = labelFormat(prefix = "$"),
-        opacity = 0.85,
+        opacity = 0.88,
         na.label = "Zero HH / Suppressed"
       )
   })
 
   # ----------------------------------------------------------------------------
-  # MAP 2: Side-by-Side HRI vs. Income
+  # MAP 2: Side-by-Side HRI (brook3 diverging) vs. Income (brook2 monochromatic)
   # ----------------------------------------------------------------------------
   output$map_sbs_hri <- renderLeaflet({
     df <- city_tracts()
 
     pal_hri <- colorNumeric(
-      palette = "plasma",
+      palette = brook_div,
       domain = c(1, 4),
-      reverse = TRUE,
-      na.color = "#d9d9d9"
+      reverse = FALSE,
+      na.color = col_neutral
     )
 
     labels <- make_hover_labels(df)
@@ -374,7 +413,7 @@ server <- function(input, output, session) {
       addProviderTiles("Esri.WorldStreetMap") %>%
       addPolygons(
         fillColor = ~pal_hri(HRI2020),
-        fillOpacity = 0.78,
+        fillOpacity = 0.82,
         color = "#ffffff",
         weight = 0.8,
         opacity = 1,
@@ -386,7 +425,7 @@ server <- function(input, output, session) {
         pal = pal_hri,
         values = ~HRI2020,
         title = "HRI (1-4)",
-        opacity = 0.85,
+        opacity = 0.88,
         na.label = "No HOLC Grade"
       )
   })
@@ -395,10 +434,10 @@ server <- function(input, output, session) {
     df <- city_tracts()
 
     pal_inc <- colorNumeric(
-      palette = "viridis",
+      palette = brook_mono,
       domain = df$mean_inc,
       reverse = FALSE,
-      na.color = "#d9d9d9"
+      na.color = col_neutral
     )
 
     labels <- make_hover_labels(df)
@@ -407,7 +446,7 @@ server <- function(input, output, session) {
       addProviderTiles("Esri.WorldStreetMap") %>%
       addPolygons(
         fillColor = ~pal_inc(mean_inc),
-        fillOpacity = 0.78,
+        fillOpacity = 0.82,
         color = "#ffffff",
         weight = 0.8,
         opacity = 1,
@@ -420,7 +459,7 @@ server <- function(input, output, session) {
         values = ~mean_inc,
         title = "Mean Income",
         labFormat = labelFormat(prefix = "$"),
-        opacity = 0.85,
+        opacity = 0.88,
         na.label = "Zero HH / Suppressed"
       )
   })
@@ -649,7 +688,7 @@ server <- function(input, output, session) {
       method = "spearman",
       exact = FALSE
     )
-    # Add Global Bivariate Moran's I for Direction 1 (x = HRI, y = Income)
+
     set.seed(123)
     global_bv_1    <- moran_bv(x = biv_data$HRI2020, y = biv_data$mean_inc, listw = lw_biv, nsim = 499)
     obs_I_1        <- as.numeric(unlist(global_bv_1$t0))[1]
@@ -676,13 +715,13 @@ server <- function(input, output, session) {
   })
 
   # ----------------------------------------------------------------------------
-  # OUTPUTS FOR TABS 3-6
+  # OUTPUTS FOR TABS 3-6 (brook1 qualitative mapping across Leaflet & ggplot2)
   # ----------------------------------------------------------------------------
   output$map_lisa_inc <- renderLeaflet({
     res <- lisa_inc_data()
 
     pal <- colorFactor(
-      palette = c("#2b5c8f", "#d95f02", "#a6bddb", "#fdb863", "#d9d9d9", "#f2f2f2"),
+      palette = c(col_high_primary, col_low_primary, col_high_soft, col_low_soft, col_neutral, col_missing),
       levels = res$levels
     )
 
@@ -703,28 +742,19 @@ server <- function(input, output, session) {
     n_hh  <- sum(res$clusters == "High-High (Affluent Cluster)", na.rm = TRUE)
     n_ll  <- sum(res$clusters == "Low-Low (Low-Income Cluster)", na.rm = TRUE)
 
-    layout_columns(
-      col_widths = c(4, 4, 4),
-      value_box(
-        title = "Global Moran's I (Income)",
-        value = sprintf("%.3f", i_val),
-        showcase = bs_icon("diagram-3"),
-        theme = ifelse(p_val < 0.05, "primary", "secondary"),
-        p(sprintf("p-value: %s", format.pval(p_val, digits = 3, eps = 0.0001)))
-      ),
-      value_box(
-        title = "Affluent Clusters (High-High)",
+    bslib::layout_columns(
+      col_widths = c(6, 6),
+      inline_stat_card(
+        title = "High-income tracts surrounded by high-income neighbors",
         value = paste(n_hh, "Tracts"),
-        showcase = bs_icon("arrow-up-right-circle"),
         theme = "info",
-        p("High-income tracts surrounded by high-income neighbors")
+        p("Affluent Clusters (High-High)")
       ),
-      value_box(
-        title = "Low-Income Clusters (Low-Low)",
+      inline_stat_card(
+        title = "Low-income tracts surrounded by low-income neighbors",
         value = paste(n_ll, "Tracts"),
-        showcase = bs_icon("arrow-down-right-circle"),
         theme = "warning",
-        p("Low-income tracts surrounded by low-income neighbors")
+        p("Low-Income Clusters (Low-Low)")
       )
     )
   })
@@ -732,10 +762,10 @@ server <- function(input, output, session) {
   output$plot_moran_inc <- renderPlot({
     res <- lisa_inc_data()
     pal_map <- c(
-      "High-High (Affluent Cluster)" = "#2b5c8f",
-      "Low-Low (Low-Income Cluster)" = "#d95f02",
-      "High-Low (High Outlier)"      = "#a6bddb",
-      "Low-High (Low Outlier)"       = "#fdb863",
+      "High-High (Affluent Cluster)" = col_high_primary,
+      "Low-Low (Low-Income Cluster)" = col_low_primary,
+      "High-Low (High Outlier)"      = col_high_soft,
+      "Low-High (Low Outlier)"       = col_low_soft,
       "Not Significant"              = "#b3b3b3"
     )
     build_moran_scatterplot(
@@ -758,28 +788,19 @@ server <- function(input, output, session) {
     n_hh  <- sum(res$clusters == "High-High (High HRI Cluster)", na.rm = TRUE)
     n_ll  <- sum(res$clusters == "Low-Low (Low HRI Cluster)", na.rm = TRUE)
 
-    layout_columns(
-      col_widths = c(4, 4, 4),
-      value_box(
-        title = "Global Moran's I (HRI 2020)",
-        value = sprintf("%.3f", i_val),
-        showcase = bs_icon("grid-3x3-gap"),
-        theme = ifelse(p_val < 0.05, "primary", "secondary"),
-        p(sprintf("p-value: %s", format.pval(p_val, digits = 3, eps = 0.0001)))
-      ),
-      value_box(
-        title = "Redlined Cores (High-High HRI)",
+    bslib::layout_columns(
+      col_widths = c(6, 6),
+      inline_stat_card(
+        title = "Contiguous historically Grade C/D neighborhoods",
         value = paste(n_hh, "Tracts"),
-        showcase = bs_icon("exclamation-triangle"),
         theme = "danger",
-        p("Contiguous historically Grade C/D neighborhoods")
+        p("Redlined Cores (High-High HRI)")
       ),
-      value_box(
-        title = "Greenlined Cores (Low-Low HRI)",
+      inline_stat_card(
+        title = "Contiguous historically Grade A/B neighborhoods",
         value = paste(n_ll, "Tracts"),
-        showcase = bs_icon("shield-check"),
         theme = "success",
-        p("Contiguous historically Grade A/B neighborhoods")
+        p("Greenlined Cores (Low-Low HRI)")
       )
     )
   })
@@ -788,7 +809,7 @@ server <- function(input, output, session) {
     res <- lisa_hri_data()
 
     pal <- colorFactor(
-      palette = c("#2b5c8f", "#d95f02", "#a6bddb", "#fdb863", "#d9d9d9", "#f2f2f2"),
+      palette = c(col_low_primary, col_high_primary, col_low_soft, col_high_soft, col_neutral, col_missing),
       levels = res$levels
     )
 
@@ -805,10 +826,10 @@ server <- function(input, output, session) {
   output$plot_moran_hri <- renderPlot({
     res <- lisa_hri_data()
     pal_map <- c(
-      "High-High (High HRI Cluster)" = "#2b5c8f",
-      "Low-Low (Low HRI Cluster)"   = "#d95f02",
-      "High-Low (High Outlier)"      = "#a6bddb",
-      "Low-High (Low Outlier)"       = "#fdb863",
+      "High-High (High HRI Cluster)" = col_low_primary,
+      "Low-Low (Low HRI Cluster)"   = col_high_primary,
+      "High-Low (High Outlier)"      = col_low_soft,
+      "Low-High (Low Outlier)"       = col_high_soft,
       "Not Significant"              = "#b3b3b3"
     )
     build_moran_scatterplot(
@@ -828,7 +849,7 @@ server <- function(input, output, session) {
     res <- biv_lisa_data()
 
     pal <- colorFactor(
-      palette = c("#a6bddb", "#fdb863", "#d95f02", "#2b5c8f", "#cccccc", "#f2f2f2"),
+      palette = c(col_high_soft, col_low_soft, col_low_primary, col_high_primary, col_neutral, col_missing),
       levels = res$levels1
     )
 
@@ -844,32 +865,22 @@ server <- function(input, output, session) {
 
   output$vbox_biv_1 <- renderUI({
     res    <- biv_lisa_data()
-    rho    <- as.numeric(res$spearman$estimate)
-    rho_p  <- res$spearman$p.value
+    n_lh <- sum(res$clusters1 == "Low HRI - High Income", na.rm = TRUE)
     n_hl   <- sum(res$clusters1 == "High HRI - Low Income", na.rm = TRUE)
 
-    layout_columns(
-      col_widths = c(4, 4, 4),
-      value_box(
-        title = "Bivariate Moran's I",
-        value = sprintf("%.3f", res$obs_I_1),
-        showcase = bs_icon("intersect"),
-        theme = "primary",
-        p(sprintf("Permutation p = %.4f", res$p_val_global_1))
-      ),
-      value_box(
-        title = "Spearman Rank Correlation",
-        value = sprintf("ρ = %.3f", rho),
-        showcase = bs_icon("graph-down"),
+    bslib::layout_columns(
+      col_widths = c(6, 6),
+      inline_stat_card(
+        title = "Low HRI tracts bordered by Affluent neighbors    ",
+        value = paste(n_lh, "Tracts"),
         theme = "secondary",
-        p(sprintf("Within-tract HRI vs. Income (p = %s)", format.pval(rho_p, digits = 3)))
+        p("Greenlined & Affluent Spillover")
       ),
-      value_box(
-        title = "Redlined & Low-Income Spillover",
+      inline_stat_card(
+        title = "High HRI tracts bordered by low-income neighbors",
         value = paste(n_hl, "Tracts"),
-        showcase = bs_icon("geo-alt-fill"),
         theme = "warning",
-        p("High HRI tracts bordered by low-income neighbors")
+        p("Redlined & Low-Income Spillover")
       )
     )
   })
@@ -877,10 +888,10 @@ server <- function(input, output, session) {
   output$plot_biv_1 <- renderPlot({
     res <- biv_lisa_data()
     pal_map <- c(
-      "High HRI - High Income" = "#a6bddb",
-      "Low HRI - Low Income"   = "#fdb863",
-      "High HRI - Low Income"  = "#d95f02",
-      "Low HRI - High Income"  = "#2b5c8f",
+      "High HRI - High Income" = col_high_soft,
+      "Low HRI - Low Income"   = col_low_soft,
+      "High HRI - Low Income"  = col_low_primary,
+      "Low HRI - High Income"  = col_high_primary,
       "Not Significant"        = "#b3b3b3"
     )
     build_moran_scatterplot(
@@ -900,7 +911,7 @@ server <- function(input, output, session) {
     res <- biv_lisa_data()
 
     pal <- colorFactor(
-      palette = c("#fdb863", "#a6bddb", "#2b5c8f", "#d95f02", "#cccccc", "#f2f2f2"),
+      palette = c(col_low_soft, col_high_soft, col_high_primary, col_low_primary, col_neutral, col_missing),
       levels = res$levels2
     )
 
@@ -919,28 +930,19 @@ server <- function(input, output, session) {
     n_lh <- sum(res$clusters2 == "Low Income - High HRI", na.rm = TRUE)
     n_hl <- sum(res$clusters2 == "High Income - Low HRI", na.rm = TRUE)
 
-    layout_columns(
-      col_widths = c(4, 4, 4),
-      value_box(
-        title = "Global Bivariate Moran's I",
-        value = sprintf("%.3f", res$obs_I),
-        showcase = bs_icon("intersect"),
-        theme = "primary",
-        p(sprintf("Permutation p = %.4f (499 sims)", res$p_val_global))
-      ),
-      value_box(
-        title = "Low Income / High-HRI Neighbors",
-        value = paste(n_lh, "Tracts"),
-        showcase = bs_icon("house-exclamation"),
-        theme = "warning",
-        p("Low-income tracts embedded in redlined zones")
-      ),
-      value_box(
-        title = "High Income / Low-HRI Neighbors",
+    bslib::layout_columns(
+      col_widths = c(6, 6),
+      inline_stat_card(
+        title = "Affluent tracts embedded in greenlined zones",
         value = paste(n_hl, "Tracts"),
-        showcase = bs_icon("house-check"),
         theme = "info",
-        p("Affluent tracts embedded in greenlined zones")
+        p("High Income / Low-HRI Neighbors")
+      ),
+      inline_stat_card(
+        title = "Low-income tracts embedded in redlined zones",
+        value = paste(n_lh, "Tracts"),
+        theme = "warning",
+        p("Low Income / High-HRI Neighbors")
       )
     )
   })
@@ -948,10 +950,10 @@ server <- function(input, output, session) {
   output$plot_biv_2 <- renderPlot({
     res <- biv_lisa_data()
     pal_map <- c(
-      "High Income - High HRI" = "#fdb863",
-      "Low Income - Low HRI"   = "#a6bddb",
-      "High Income - Low HRI"  = "#2b5c8f",
-      "Low Income - High HRI"  = "#d95f02",
+      "High Income - High HRI" = col_low_soft,
+      "Low Income - Low HRI"   = col_high_soft,
+      "High Income - Low HRI"  = col_high_primary,
+      "Low Income - High HRI"  = col_low_primary,
       "Not Significant"        = "#b3b3b3"
     )
     build_moran_scatterplot(
