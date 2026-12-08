@@ -209,7 +209,16 @@ inline_stat_card <- function(title, value, subtitle, theme = "primary") {
 # UI
 # ------------------------------------------------------------------------------
 ui <- page_sidebar(
-  title = "Historical Redlining & Contemporary Income Explorer",
+  title = div(
+    div(
+      style = "line-height: 1.2;",
+      "Historical Redlining & Contemporary Income Explorer"
+    ),
+    div(
+      style = "font-size: 0.85rem; font-weight: 400; opacity: 0.85; margin-top: 2px;",
+      "Spatial patterns and 1930s HOLC lending legacies across U.S. metros"
+    )
+  ),
   theme = bs_theme(
     bootswatch = "flatly",
     primary    = col_high_primary,
@@ -221,7 +230,14 @@ ui <- page_sidebar(
   ),
 
   sidebar = sidebar(
-    width = 300,
+    width = 310,
+    title = div(
+      div(style = "font-weight: 600;", "Explore the Maps"),
+      div(
+        style = "font-size: 0.85rem; font-weight: 400; opacity: 0.85;",
+        "Filter by city & view plain-language guides"
+      )
+    ),
     selectInput(
       "city",
       "Metropolitan Area:",
@@ -236,23 +252,104 @@ ui <- page_sidebar(
     ),
     selectInput(
       "p_thresh",
-      "LISA Significance Threshold (p-value):",
-      choices = c("p < 0.05" = 0.05, "p < 0.01" = 0.01, "p < 0.10" = 0.10),
+      "Pattern Certainty Filter:",
+      choices = c(
+        "Standard (95% confident / p < 0.05)" = 0.05,
+        "Strict (99% confident / p < 0.01)"   = 0.01,
+        "Broad (90% confident / p < 0.10)"    = 0.10
+      ),
       selected = 0.05
     ),
     hr(),
+
+    # --- PLAIN-ENGLISH GRAPH DESCRIPTIONS (Matched to updated tab titles) ---
+    conditionalPanel(
+      condition = "input.main_tabs == '1. Mean Income'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "Average household income across neighborhoods today. ",
+        tags$b("Dark green"), " shows higher-income areas, ",
+        tags$b("light beige"), " shows lower-income areas, and ",
+        tags$b("gray"), " indicates areas with no households or missing census data."
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs == '2. HRI vs. Income Side-by-Side'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "A side-by-side comparison of 1930s lending grades (left) and today's incomes (right). ",
+        "Look for whether neighborhoods marked ", tags$b("\"Hazardous\" (orange-red)"),
+        " in the 1930s still overlap with lower-income areas today."
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs == '3. Income Correlation'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "Shows whether wealth and poverty are clustered together rather than scattered randomly:"
+      ),
+      tags$ul(
+        style = "font-size: 0.88rem; padding-left: 1.1rem;",
+        tags$li(tags$b("Dark Green (High-High):"), " Wealthy neighborhoods surrounded by wealthy neighbors."),
+        tags$li(tags$b("Orange-Red (Low-Low):"), " Low-income neighborhoods surrounded by low-income neighbors."),
+        tags$li(tags$b("Light Green / Amber:"), " Pockets that stand out sharply from surrounding areas."),
+        tags$li(tags$b("Gray:"), " No strong pattern.")
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs == '4. HRI Correlation'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "Shows how 1930s mortgage ratings were grouped across the city:"
+      ),
+      tags$ul(
+        style = "font-size: 0.88rem; padding-left: 1.1rem;",
+        tags$li(tags$b("Orange-Red (High-High):"), " Large, connected areas that were heavily redlined (Grades C & D)."),
+        tags$li(tags$b("Dark Green (Low-Low):"), " Large, connected areas favored for investment (Grades A & B).")
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs == '5. Correlation between HRI and Income'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "Asks: ", tags$em("Do historically redlined neighborhoods sit next to lower-income areas today?"),
+        " ", tags$b("Orange-red"), " marks redlined areas surrounded by persistent low income; ",
+        tags$b("dark green"), " marks favored 1930s areas surrounded by high income today."
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs == '6. Correlation between Income and HRI'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "Flips the question: ", tags$em("What were the 1930s grades around today's high- or low-income neighborhoods?"),
+        " Look for ", tags$b("amber pockets"), "—higher-income neighborhoods located inside historically redlined zones (often a sign of recent reinvestment or gentrification)."
+      )
+    ),
+
+    hr(),
     helpText(
-      "Hover over any census tract to inspect its name, HRI 2020 score (1 = Best, 4 = Hazardous), ",
-      "mean household income, and spatial cluster classification."
+      style = "font-size: 0.85rem;",
+      tags$b("Tip:"), " Hover over any neighborhood on the map to see its exact income and 1930s redlining score (1 = Best, 4 = Hazardous)."
     )
   ),
 
   navset_card_underline(
+    id = "main_tabs",
     nav_panel(
       "1. Mean Income",
       bslib::card_body(
         fill = FALSE,
-        leafletOutput("map_income", height = "650px")
+        bslib::card(
+          full_screen = TRUE,
+          bslib::card_header("Contemporary Mean Household Income by Census Tract"),
+          leafletOutput("map_income", height = "620px")
+        )
       )
     ),
     nav_panel(
@@ -262,10 +359,12 @@ ui <- page_sidebar(
         bslib::layout_columns(
           col_widths = c(6, 6),
           bslib::card(
+            full_screen = TRUE,
             bslib::card_header("Historical Redlining Index (HRI 2020)"),
             leafletOutput("map_sbs_hri", height = "580px")
           ),
           bslib::card(
+            full_screen = TRUE,
             bslib::card_header("Mean Household Income"),
             leafletOutput("map_sbs_inc", height = "580px")
           )
@@ -273,56 +372,87 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "3. Univariate LISA (Income)",
+      "3. Income Correlation",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_moran_inc"),
         bslib::layout_columns(
           col_widths = c(7, 5),
-          leafletOutput("map_lisa_inc", height = "540px"),
-          plotOutput("plot_moran_inc", height = "540px")
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Neighborhood Income Clusters Map"),
+            leafletOutput("map_lisa_inc", height = "500px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Tract Income vs. Neighboring Income"),
+            plotOutput("plot_moran_inc", height = "500px")
+          )
         )
       )
     ),
     nav_panel(
-      "4. Univariate LISA (HRI 2020)",
+      "4. HRI Correlation",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_moran_hri"),
         bslib::layout_columns(
           col_widths = c(7, 5),
-          leafletOutput("map_lisa_hri", height = "540px"),
-          plotOutput("plot_moran_hri", height = "540px")
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Historical Redlining Clusters Map"),
+            leafletOutput("map_lisa_hri", height = "500px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Tract HRI vs. Neighboring HRI"),
+            plotOutput("plot_moran_hri", height = "500px")
+          )
         )
       )
     ),
     nav_panel(
-      "5. Bivariate LISA: HRI -> Neighbor Income",
+      "5. Correlation between HRI and Income",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_biv_1"),
         bslib::layout_columns(
           col_widths = c(7, 5),
-          leafletOutput("map_biv_1", height = "540px"),
-          plotOutput("plot_biv_1", height = "540px")
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Historical Redlining vs. Surrounding Income Map"),
+            leafletOutput("map_biv_1", height = "500px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Tract HRI vs. Neighbors' Income"),
+            plotOutput("plot_biv_1", height = "500px")
+          )
         )
       )
     ),
     nav_panel(
-      "6. Bivariate LISA: Income -> Neighbor HRI",
+      "6. Correlation between Income and HRI",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_biv_2"),
         bslib::layout_columns(
           col_widths = c(7, 5),
-          leafletOutput("map_biv_2", height = "540px"),
-          plotOutput("plot_biv_2", height = "540px")
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Contemporary Income vs. Surrounding Redlining Map"),
+            leafletOutput("map_biv_2", height = "500px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Tract Income vs. Neighbors' HRI"),
+            plotOutput("plot_biv_2", height = "500px")
+          )
         )
       )
     )
   )
 )
-
 # ------------------------------------------------------------------------------
 # SERVER
 # ------------------------------------------------------------------------------
@@ -746,13 +876,13 @@ server <- function(input, output, session) {
       col_widths = c(6, 6),
       inline_stat_card(
         title = "High-income tracts surrounded by high-income neighbors",
-        value = paste(n_hh, "Tracts"),
+        value = paste(n_hh, "Neighborhoods"),
         theme = "info",
         p("Affluent Clusters (High-High)")
       ),
       inline_stat_card(
         title = "Low-income tracts surrounded by low-income neighbors",
-        value = paste(n_ll, "Tracts"),
+        value = paste(n_ll, "Neighborhoods"),
         theme = "warning",
         p("Low-Income Clusters (Low-Low)")
       )
@@ -792,13 +922,13 @@ server <- function(input, output, session) {
       col_widths = c(6, 6),
       inline_stat_card(
         title = "Contiguous historically Grade C/D neighborhoods",
-        value = paste(n_hh, "Tracts"),
+        value = paste(n_hh, "Neighborhoods"),
         theme = "danger",
         p("Redlined Cores (High-High HRI)")
       ),
       inline_stat_card(
         title = "Contiguous historically Grade A/B neighborhoods",
-        value = paste(n_ll, "Tracts"),
+        value = paste(n_ll, "Neighborhoods"),
         theme = "success",
         p("Greenlined Cores (Low-Low HRI)")
       )
@@ -872,13 +1002,13 @@ server <- function(input, output, session) {
       col_widths = c(6, 6),
       inline_stat_card(
         title = "Low HRI tracts bordered by Affluent neighbors    ",
-        value = paste(n_lh, "Tracts"),
+        value = paste(n_lh, "Neighborhoods"),
         theme = "secondary",
         p("Greenlined & Affluent Spillover")
       ),
       inline_stat_card(
         title = "High HRI tracts bordered by low-income neighbors",
-        value = paste(n_hl, "Tracts"),
+        value = paste(n_hl, "Neighborhoods"),
         theme = "warning",
         p("Redlined & Low-Income Spillover")
       )
@@ -934,13 +1064,13 @@ server <- function(input, output, session) {
       col_widths = c(6, 6),
       inline_stat_card(
         title = "Affluent tracts embedded in greenlined zones",
-        value = paste(n_hl, "Tracts"),
+        value = paste(n_hl, "Neighborhoods"),
         theme = "info",
         p("High Income / Low-HRI Neighbors")
       ),
       inline_stat_card(
         title = "Low-income tracts embedded in redlined zones",
-        value = paste(n_lh, "Tracts"),
+        value = paste(n_lh, "Neighborhoods"),
         theme = "warning",
         p("Low Income / High-HRI Neighbors")
       )
