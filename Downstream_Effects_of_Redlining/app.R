@@ -50,6 +50,17 @@ tracts_sf <- read_sf("../data/processed/tract_HRI_cities_sf.shp") %>%
   ) %>%
   st_transform(4326)
 
+# Prepare one locator point for each metropolitan area
+locator_sf <- tracts_sf %>%
+  distinct(GEOID, .keep_all = TRUE) %>%
+  filter(!is.na(city), !st_is_empty(geometry)) %>%
+  st_transform(5070) %>%
+  group_by(city) %>%
+  summarise(do_union = FALSE, .groups = "drop")
+
+st_geometry(locator_sf) <- st_centroid(st_geometry(locator_sf))
+locator_sf <- st_transform(locator_sf, 4326)
+
 # Demographic choices matching ACS race codes
 race_choices <- c(
   "Household-Weighted Average (Groups A-G)" = "ALL",
@@ -143,7 +154,7 @@ build_moran_scatterplot <- function(x_scaled, lag_scaled, cluster_vec,
     geom_hline(yintercept = 0, linetype = "dashed", color = "#666666", linewidth = 0.6) +
     geom_vline(xintercept = 0, linetype = "dashed", color = "#666666", linewidth = 0.6) +
     geom_point(alpha = 0.85, size = 2.4) +
-    geom_smooth(method = "lm", se = FALSE, color = "#111111", linewidth = 0.9) +
+    geom_smooth(aes(group = 1), method = "lm", se = FALSE, color = "#111111", linewidth = 0.9) +
     scale_color_manual(values = palette_map, name = "LISA Cluster") +
     annotate("text", x = x_rng[2] * 0.85, y = y_rng[2] * 0.92, label = "High-High",
              color = "#555555", fontface = "bold", size = 3.2) +
@@ -155,7 +166,7 @@ build_moran_scatterplot <- function(x_scaled, lag_scaled, cluster_vec,
              color = "#555555", fontface = "bold", size = 3.2) +
     labs(
       title = title_str,
-      subtitle = sprintf("Global Moran's I = %.3f (p = %.4f) — Line slope equals Global I", moran_i, p_val),
+      subtitle = sprintf("Global Moran's I = %.3f (p = %.4f)", moran_i, p_val),
       x = x_lab,
       y = y_lab
     ) +
@@ -228,6 +239,8 @@ ui <- page_sidebar(
       choices = sort(unique(tracts_sf$city)),
       selected = "Atlanta"
     ),
+    leafletOutput("map_locator", height = "200px"),
+    helpText("Click a point to select a metropolitan area."),
     selectInput(
       "race_cd",
       "Demographic Group:",
@@ -350,6 +363,49 @@ server <- function(input, output, session) {
         filter(race_cd == input$race_cd) %>%
         select(GEOID, trct_nm, HRI2020, total_hh = hoshlds, mean_inc = men_ncm)
     }
+  })
+
+  # ----------------------------------------------------------------------------
+  # LOCATOR MAP
+  # ----------------------------------------------------------------------------
+  output$map_locator <- renderLeaflet({
+    req(input$city)
+
+    df <- locator_sf %>%
+      mutate(selected = city == input$city)
+
+    leaflet(
+      df,
+      options = leafletOptions(
+        zoomControl = FALSE,
+        scrollWheelZoom = FALSE
+      )
+    ) %>%
+      addProviderTiles("Esri.WorldStreetMap") %>%
+      addCircleMarkers(
+        radius = ~ifelse(selected, 7, 5),
+        color = "#ffffff",
+        weight = 1.5,
+        fillColor = ~ifelse(selected, col_high_primary, col_accent_mid),
+        fillOpacity = 1,
+        label = ~city,
+        layerId = ~city
+      ) %>%
+      fitBounds(
+        lng1 = -125,
+        lat1 = 24,
+        lng2 = -66,
+        lat2 = 50
+      )
+  })
+
+  # Update metropolitan area selection when a locator point is clicked
+  observeEvent(input$map_locator_marker_click, {
+    updateSelectInput(
+      session,
+      "city",
+      selected = input$map_locator_marker_click$id
+    )
   })
 
   # ----------------------------------------------------------------------------
