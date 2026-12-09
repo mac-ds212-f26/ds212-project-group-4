@@ -6,11 +6,11 @@
 
 | Folder | Description |
 | --- | --- |
-| data | Contains all datasets used in our project. |
-| eda | Contains exploratory data analysis. |
-| appx | Contains our case study and team proposal. |
-| Downstream_Effects_of_Redlining | Contains our Shiny app. |
-| figures | Contains our bivariate maps. |
+| data | All datasets used in our project. |
+| eda | Exploratory data analysis. |
+| appx | Our case study and team proposal. |
+| Downstream_Effects_of_Redlining | Our Shiny app. |
+| figures | Our bivariate maps. |
 
 
 ## What software (with the version numbers) need to be installed to run the code contained in this GitHub repository?
