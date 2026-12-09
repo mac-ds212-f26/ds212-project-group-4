@@ -2,7 +2,7 @@
 
 ## What is this GitHub repository all about?
 
-**This project contains 5 main folders. 1: data folder include all data file we have used in this project. 2: eda folder include exploratory data analysis. 3: appx folder is our case study and team proposal. 4: Downstream_Effects_of_Redlining folder include our shiny app. 5 figures folder include our BIV maps.**
+**This project explores the long term effects of historial redlining on present-day socioeconomic conditions. We use spatial data visualization, and an interactive Shiny application to examine relationships between historical redlinging grades and contemporary neighborhood conditions. There are 5 main folders**
 
 | Folder | Description |
 | --- | --- |
@@ -14,6 +14,12 @@
 
 
 ## What software (with the version numbers) need to be installed to run the code contained in this GitHub repository, eg, R version 4.4.3+ and RStudio 2024.12.1 Build 563?
+
+** The following software is recommended to run this project : **
+
+- R version 4.4.3 or later.
+- Rstudio 2024.12.1 Build 563 or later.
+- Git
 
 
 
