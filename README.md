@@ -51,3 +51,17 @@ install.packages(c(
 
 
 ## What does the expected output look like? You can use one or more screenshots of the main features.
+
+**The expected output is an interactive Shiny application that allows users to explore the relationship between historical redlining and present-day socioeconomic conditions.
+
+The project's visualizations include: 
+
+- Geographic maps displaying historical redlining grades.
+- Maps illustrating contemporary neighborhood conditions
+- Bivariate maps showing relationships between different variables
+- Exploratory visualization comparing socioeconomic conditions across neighborhoods and cities
+  
+
+
+
+
