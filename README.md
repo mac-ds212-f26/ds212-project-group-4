@@ -15,12 +15,24 @@
 
 ## What software (with the version numbers) need to be installed to run the code contained in this GitHub repository, eg, R version 4.4.3+ and RStudio 2024.12.1 Build 563?
 
-** The following software is recommended to run this project : **
+**The following software is recommended to run this project :**
 
 - R version 4.4.3 or later.
 - Rstudio 2024.12.1 Build 563 or later.
 - Git
 
+The following R packages are suggested for running the spatial analysis and Shiny application:
+
+install.packages(c(
+  "tidyverse",
+  "sf",
+  "shiny",
+  "leaflet",
+  "ggplot2",
+  "biscale",
+  "cowplot",
+  "here"
+))
 
 
 ## What steps need to be taken to run the code contained in this GitHub repository? Think about the steps you did at the beginning of the semester to prepare your machine for class.
