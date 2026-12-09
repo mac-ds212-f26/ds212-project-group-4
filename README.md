@@ -2,7 +2,7 @@
 
 ## What is this GitHub repository all about?
 
-**This project explores the long term effects of historial redlining on present-day socioeconomic conditions. We use spatial data visualization, and an interactive Shiny application to examine relationships between historical redlinging grades and contemporary neighborhood conditions. There are 5 main folders**
+**This project explores the long-term effects of historical redlining on present-day socioeconomic conditions in American cities. Using exploratory data analysis, spatial visualization, and an interactive Shiny application, we are interest in whether historically redlined neighborhoods continue to experience socioeconomic disadvantages and unequal access to amenities.**
 
 | Folder | Description |
 | --- | --- |
