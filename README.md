@@ -13,7 +13,7 @@
 | figures | Contains our bivariate maps. |
 
 
-## What software (with the version numbers) need to be installed to run the code contained in this GitHub repository, eg, R version 4.4.3+ and RStudio 2024.12.1 Build 563?
+## What software (with the version numbers) need to be installed to run the code contained in this GitHub repository?
 
 **The following software is recommended to run this project :**
 
