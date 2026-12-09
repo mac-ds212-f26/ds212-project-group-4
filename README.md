@@ -46,10 +46,6 @@ install.packages(c(
 - Navigate to the Downstream_Effects_of_Redlining folder
 - Open the Shiny application and click Run App in Rstudio
 
-
-**For final version, you should open project.Rproj and find Downstream_Effects_of_Redlining folder to open in R and then explore our shiny app.**
-
-
 ## What does the expected output look like? You can use one or more screenshots of the main features.
 
 **The expected output is an interactive Shiny application that allows users to explore the relationship between historical redlining and present-day socioeconomic conditions.
