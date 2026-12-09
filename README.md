@@ -23,6 +23,7 @@
 
 The following R packages are suggested for running the spatial analysis and Shiny application:
 
+```r
 install.packages(c(
   "tidyverse",
   "sf",
@@ -33,9 +34,17 @@ install.packages(c(
   "cowplot",
   "here"
 ))
+```
 
 
 ## What steps need to be taken to run the code contained in this GitHub repository? Think about the steps you did at the beginning of the semester to prepare your machine for class.
+
+- Install R and RStudio on your computer.
+- Clone the GitHub repository.
+- Open project.Rproj.
+- Install the required R package listed above.
+- Navigate to the Downstream_Effects_of_Redlining folder
+- Open the Shiny application and click Run App in Rstudio
 
 
 **For final version, you should open project.Rproj and find Downstream_Effects_of_Redlining folder to open in R and then explore our shiny app.**
