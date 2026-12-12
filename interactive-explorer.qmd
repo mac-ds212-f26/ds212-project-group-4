@@ -1,0 +1,23 @@
+---
+title: "Interactive Explorer"
+page-layout: full
+toc: false
+---
+
+Explore the relationship between historical redlining and contemporary household income across 15 urban areas in the United States.
+
+Use the interactive application below to examine historical redlining scores, household income, and spatial patterns across different geographic areas and demographic groups.
+
+[Open the interactive explorer in a separate window](https://01a267b8-76c0-61e8-5b0f-c71b6c0ef5cc.share.connect.posit.cloud)
+
+```{=html}
+<iframe
+  src="https://01a267b8-76c0-61e8-5b0f-c71b6c0ef5cc.share.connect.posit.cloud"
+  width="100%"
+  height="1000"
+  style="border: none;"
+  title="Historical Redlining and Contemporary Income Explorer"
+  loading="lazy">
+</iframe>
+```
+

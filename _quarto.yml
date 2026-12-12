@@ -58,6 +58,7 @@ book:
 
   chapters:
     - index.qmd
+    - interactive-explorer.qmd
 
     - part: "EDA"
       chapters:
