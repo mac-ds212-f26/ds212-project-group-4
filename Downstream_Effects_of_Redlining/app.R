@@ -415,7 +415,7 @@ ui <- page_sidebar(
     ),
     div(
       style = "font-size: 0.85rem; font-weight: 400; opacity: 0.85; margin-top: 2px;",
-      "Spatial patterns and 1930s HOLC lending legacies across U.S. metros"
+      "Historical HOLC grades, household income and spatial patterns across 15 U.S. urban areas"
     )
   ),
   theme = bs_theme(
@@ -439,27 +439,35 @@ ui <- page_sidebar(
     ),
     selectInput(
       "city",
-      "Metropolitan Area:",
+      "Urban Area:",
       choices = sort(unique(tracts_sf$city)),
       selected = "Atlanta"
     ),
     leafletOutput("map_locator", height = "200px"),
-    helpText("Click a point to select a metropolitan area."),
-    selectInput(
-      "race_cd",
-      "Demographic Group:",
-      choices = race_choices,
-      selected = "ALL"
-    ),
-    selectInput(
-      "p_thresh",
-      "Significance Threshold:",
-      choices = c(
-        "Standard (p < 0.05)" = 0.05,
-        "Strict (p < 0.01)" = 0.01,
-        "Broad (p < 0.10)" = 0.10
+    helpText("Click a point to select an urban area."),
+    conditionalPanel(
+      condition = "input.main_tabs != 'Historical Redlining'",
+      selectInput(
+        "race_cd",
+        "Demographic Group:",
+        choices = race_choices,
+        selected = "ALL"
       ),
-      selected = 0.05
+      helpText("The household-weighted average combines race groups A-G. HRI scores are not demographic-specific.")
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'Mean Income' && input.main_tabs != 'HRI & Income'",
+      selectInput(
+        "p_thresh",
+        "Significance Threshold:",
+        choices = c(
+          "Standard (p < 0.05)" = 0.05,
+          "Strict (p < 0.01)" = 0.01,
+          "Broad (p < 0.10)" = 0.10
+        ),
+        selected = 0.05
+      ),
+      helpText("The threshold determines which local patterns are labeled statistically significant.")
     ),
     hr(),
 
@@ -483,34 +491,33 @@ ui <- page_sidebar(
       p(
         style = "font-size: 0.88rem;",
         "These terms reflect HOLC's historical assessments, not our own. ",
-        "Historical survey boundaries may differ from today's city boundaries. ",
-        "Demographic and significance filters do not affect this map."
+        "Historical survey boundaries may differ from today's city boundaries."
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs == '1. Mean Income'",
+      condition = "input.main_tabs == 'Mean Income'",
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
-        "Mean household income across census tracts. ",
+        "Mean household income across census tracts, using the 2020-2024 American Community Survey five-year estimates. ",
         tags$b("Darker blue"), " indicates higher income; ",
         tags$b("dark gray"), " indicates no income estimate. ",
         "The income scale varies with the selected city and demographic group."
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs == '2. HRI vs. Income Side-by-Side'",
+      condition = "input.main_tabs == 'HRI & Income'",
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
-        "Compare historical assessments summarized by HRI (left) with contemporary income (right). ",
+        "Compare the Historic Redlining Indicator (HRI) for contemporary census tracts (left) with mean household income (right). ",
         tags$b("Darker orange"), " indicates a less favorable historical assessment; ",
         tags$b("darker blue"), " indicates higher income. ",
         "Dark gray indicates a missing estimate or HRI score."
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs == '3. Income Correlation'",
+      condition = "input.main_tabs == 'Income Clusters'",
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
@@ -525,11 +532,11 @@ ui <- page_sidebar(
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs == '4. HRI Correlation'",
+      condition = "input.main_tabs == 'HRI Clusters'",
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
-        "Shows how relatively high and low HRI scores cluster across neighboring tracts."
+        "Shows how relatively high and low Historic Redlining Indicator (HRI) scores cluster across neighboring tracts. Higher scores indicate less favorable historical assessments."
       ),
       tags$ul(
         style = "font-size: 0.88rem; padding-left: 1.1rem;",
@@ -540,11 +547,11 @@ ui <- page_sidebar(
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs == '5. Correlation between HRI and Income'",
+      condition = "input.main_tabs == 'HRI / Neighbor Income'",
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
-        "Compares the HRI score of each tract with the mean income of its neighbors."
+        "Compares the Historic Redlining Indicator (HRI) of each focal tract with the average of its neighbors' mean household incomes. Higher HRI indicates a less favorable historical assessment."
       ),
       tags$ul(
         style = "font-size: 0.88rem; padding-left: 1.1rem;",
@@ -555,11 +562,11 @@ ui <- page_sidebar(
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs == '6. Correlation between Income and HRI'",
+      condition = "input.main_tabs == 'Income / Neighbor HRI'",
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
-        "Compares the mean income of each tract with the HRI scores of its neighbors."
+        "Compares the mean household income of each focal tract with the average Historic Redlining Indicator (HRI) of its neighbors. Higher HRI indicates a less favorable historical assessment."
       ),
       tags$ul(
         style = "font-size: 0.88rem; padding-left: 1.1rem;",
@@ -570,9 +577,10 @@ ui <- page_sidebar(
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != '1. Mean Income' && input.main_tabs != '2. HRI vs. Income Side-by-Side'",
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'Mean Income' && input.main_tabs != 'HRI & Income'",
       p(
         style = "font-size: 0.88rem;",
+        "Local Indicators of Spatial Association (LISA) identify patterns for individual census tracts and their neighbors. ",
         "High and low refer to values relative to the analytical sample mean. ",
         tags$b("Light gray"), " indicates no statistically significant local pattern at the selected threshold; ",
         tags$b("dark gray"), " indicates missing or excluded observations."
@@ -583,6 +591,12 @@ ui <- page_sidebar(
         "Neighbors share an edge or corner and have the data required for this analysis. ",
         "Each neighboring tract receives equal weight. Hover to see the value and number of neighbors. ",
         "Gray areas lack the required data or usable neighbors."
+      ),
+      p(
+        style = "font-size: 0.88rem;",
+        "The Moran scatterplot compares standardized focal values with standardized values averaged across neighbors. ",
+        "Global Moran's I summarizes the overall spatial association. Local significance tests are exploratory and are not adjusted for multiple testing. ",
+        "These patterns show associations, not causal effects of redlining."
       )
     ),
 
@@ -629,7 +643,7 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "1. Mean Income",
+      "Mean Income",
       bslib::card_body(
         fill = FALSE,
         bslib::card(
@@ -640,14 +654,14 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "2. HRI vs. Income Side-by-Side",
+      "HRI & Income",
       bslib::card_body(
         fill = FALSE,
         bslib::layout_columns(
           col_widths = c(6, 6),
           bslib::card(
             full_screen = TRUE,
-            bslib::card_header("Historical Redlining Index (HRI 2020)"),
+            bslib::card_header("Historic Redlining Indicator (HRI 2020)"),
             leafletOutput("map_sbs_hri", height = "580px")
           ),
           bslib::card(
@@ -659,15 +673,19 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "3. Income Correlation",
+      "Income Clusters",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_moran_inc"),
+        p(
+          class = "text-muted mb-2",
+          "Scroll down to compare focal tract values and neighboring averages."
+        ),
         bslib::layout_columns(
           col_widths = c(7, 5),
           bslib::card(
             full_screen = TRUE,
-            bslib::card_header("Neighborhood Income Clusters Map"),
+            bslib::card_header("Income Clusters (LISA)"),
             leafletOutput("map_lisa_inc", height = "500px")
           ),
           bslib::card(
@@ -692,15 +710,19 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "4. HRI Correlation",
+      "HRI Clusters",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_moran_hri"),
+        p(
+          class = "text-muted mb-2",
+          "Scroll down to compare focal tract values and neighboring averages."
+        ),
         bslib::layout_columns(
           col_widths = c(7, 5),
           bslib::card(
             full_screen = TRUE,
-            bslib::card_header("Historical Redlining Clusters Map"),
+            bslib::card_header("HRI Clusters (LISA)"),
             leafletOutput("map_lisa_hri", height = "500px")
           ),
           bslib::card(
@@ -725,15 +747,19 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "5. Correlation between HRI and Income",
+      "HRI / Neighbor Income",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_biv_1"),
+        p(
+          class = "text-muted mb-2",
+          "Scroll down to compare focal tract values and neighboring averages."
+        ),
         bslib::layout_columns(
           col_widths = c(7, 5),
           bslib::card(
             full_screen = TRUE,
-            bslib::card_header("Historical Redlining vs. Surrounding Income Map"),
+            bslib::card_header("HRI and Neighboring Income (LISA)"),
             leafletOutput("map_biv_1", height = "500px")
           ),
           bslib::card(
@@ -758,15 +784,19 @@ ui <- page_sidebar(
       )
     ),
     nav_panel(
-      "6. Correlation between Income and HRI",
+      "Income / Neighbor HRI",
       bslib::card_body(
         fill = FALSE,
         uiOutput("vbox_biv_2"),
+        p(
+          class = "text-muted mb-2",
+          "Scroll down to compare focal tract values and neighboring averages."
+        ),
         bslib::layout_columns(
           col_widths = c(7, 5),
           bslib::card(
             full_screen = TRUE,
-            bslib::card_header("Contemporary Income vs. Surrounding Redlining Map"),
+            bslib::card_header("Income and Neighboring HRI (LISA)"),
             leafletOutput("map_biv_2", height = "500px")
           ),
           bslib::card(
@@ -1516,7 +1546,7 @@ server <- function(input, output, session) {
       cluster_vec = res$clusters,
       x_lab = "Standardized HRI 2020 Score (Z-Score)",
       y_lab = "Spatial Lag of HRI 2020",
-      title_str = "Moran Scatterplot: Historical Redlining Index",
+      title_str = "Moran Scatterplot: Historic Redlining Indicator",
       moran_i = as.numeric(res$moran$estimate[1]),
       p_val = res$moran$p.value,
       palette_map = pal_map
