@@ -235,6 +235,74 @@ build_choropleth_leaflet <- function(df, pal, values, legend_title, labels) {
     )
 }
 
+# Build a continuous comparison map using the analytical sample
+build_comparison_map <- function(df, value_col, legend_title, income = FALSE) {
+  df <- df[!st_is_empty(df$geometry), ]
+  values <- df[[value_col]]
+
+  if (income) {
+    # Share the same income scale for focal and neighboring values
+    domain <- c(df$focal_income, df$neighbor_income)
+    domain <- domain[is.finite(domain)]
+    pal <- colorNumeric(
+      palette = income_palette,
+      domain = if (length(domain) == 0) c(0, 1) else domain,
+      na.color = col_missing
+    )
+    value_label <- ifelse(is.na(values), "N/A", dollar(round(values, 0)))
+    prefix <- "$"
+    bins <- 4
+  } else {
+    domain <- c(1, 4)
+    pal <- colorNumeric(
+      palette = hri_palette,
+      domain = domain,
+      na.color = col_missing
+    )
+    value_label <- ifelse(is.na(values), "N/A", sprintf("%.2f", values))
+    prefix <- ""
+    bins <- 1:4
+  }
+
+  df$fill_hex <- pal(values)
+  labels <- sprintf(
+    "<div style='font-size: 12px; line-height: 1.4;'>
+       <b style='font-size: 13px;'>%s</b><br/>
+       <b>%s:</b> %s<br/>
+       <b>Included neighbors:</b> %s
+     </div>",
+    htmlEscape(df$trct_nm), legend_title, value_label,
+    ifelse(is.na(df$neighbor_count), "Not in sample", as.character(df$neighbor_count))
+  ) %>%
+    lapply(HTML)
+
+  leaflet(df) %>%
+    addProviderTiles(basemap_provider) %>%
+    addPolygons(
+      fillColor = ~fill_hex,
+      fillOpacity = 0.82,
+      color = "#ffffff",
+      weight = 0.8,
+      opacity = 1,
+      highlightOptions = highlightOptions(
+        weight = 2.5,
+        color = "#222222",
+        fillOpacity = 0.94,
+        bringToFront = TRUE
+      ),
+      label = labels
+    ) %>%
+    add_numeric_legend(
+      pal = pal,
+      values = values,
+      title = legend_title,
+      missing_label = "Missing / excluded",
+      prefix = prefix,
+      legend_values = domain,
+      bins = bins
+    )
+}
+
 # Build a four-quadrant Moran scatterplot
 build_moran_scatterplot <- function(
     x_scaled, lag_scaled, cluster_vec,
@@ -508,6 +576,13 @@ ui <- page_sidebar(
         "High and low refer to values relative to the analytical sample mean. ",
         tags$b("Light gray"), " indicates no statistically significant local pattern at the selected threshold; ",
         tags$b("dark gray"), " indicates missing or excluded observations."
+      ),
+      p(
+        style = "font-size: 0.88rem;",
+        "The comparison maps below show the value for each focal tract and the average for its included neighbors. ",
+        "Neighbors share an edge or corner and have the data required for this analysis. ",
+        "Each neighboring tract receives equal weight. Hover to see the value and number of neighbors. ",
+        "Gray areas lack the required data or usable neighbors."
       )
     ),
 
@@ -600,6 +675,19 @@ ui <- page_sidebar(
             bslib::card_header("Tract Income vs. Neighboring Income"),
             plotOutput("plot_moran_inc", height = "500px")
           )
+        ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Focal Tract Mean Income"),
+            leafletOutput("map_inc_focal", height = "420px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Mean Income of Neighboring Tracts"),
+            leafletOutput("map_inc_neighbor", height = "420px")
+          )
         )
       )
     ),
@@ -619,6 +707,19 @@ ui <- page_sidebar(
             full_screen = TRUE,
             bslib::card_header("Tract HRI vs. Neighboring HRI"),
             plotOutput("plot_moran_hri", height = "500px")
+          )
+        ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Focal Tract HRI"),
+            leafletOutput("map_hri_focal", height = "420px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Mean HRI of Neighboring Tracts"),
+            leafletOutput("map_hri_neighbor", height = "420px")
           )
         )
       )
@@ -640,6 +741,19 @@ ui <- page_sidebar(
             bslib::card_header("Tract HRI vs. Neighbors' Income"),
             plotOutput("plot_biv_1", height = "500px")
           )
+        ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Focal Tract HRI"),
+            leafletOutput("map_biv1_focal", height = "420px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Mean Income of Neighboring Tracts"),
+            leafletOutput("map_biv1_neighbor", height = "420px")
+          )
         )
       )
     ),
@@ -659,6 +773,19 @@ ui <- page_sidebar(
             full_screen = TRUE,
             bslib::card_header("Tract Income vs. Neighbors' HRI"),
             plotOutput("plot_biv_2", height = "500px")
+          )
+        ),
+        bslib::layout_columns(
+          col_widths = c(6, 6),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Focal Tract Mean Income"),
+            leafletOutput("map_biv2_focal", height = "420px")
+          ),
+          bslib::card(
+            full_screen = TRUE,
+            bslib::card_header("Mean HRI of Neighboring Tracts"),
+            leafletOutput("map_biv2_neighbor", height = "420px")
           )
         )
       )
@@ -928,7 +1055,26 @@ server <- function(input, output, session) {
       left_join(res_df, by = "GEOID") %>%
       mutate(lisa_cluster = factor(coalesce(lisa_cluster, "Missing / Isolated"), levels = levels_inc))
 
+    # Prepare focal and neighboring values in their original units
+    neighbor_count <- spdep::card(lw_inc$neighbours)
+    comparison_data <- inc_valid %>%
+      st_drop_geometry() %>%
+      transmute(
+        GEOID,
+        neighbor_count = neighbor_count,
+        focal_income = ifelse(neighbor_count > 0, mean_inc, NA_real_),
+        neighbor_income = ifelse(
+          neighbor_count > 0,
+          lag.listw(lw_inc, mean_inc, zero.policy = TRUE),
+          NA_real_
+        )
+      )
+
+    comparison_sf <- df %>%
+      left_join(comparison_data, by = "GEOID")
+
     list(
+      comparison_sf = comparison_sf,
       sf = plot_sf,
       moran = moran_res,
       levels = levels_inc,
@@ -984,7 +1130,26 @@ server <- function(input, output, session) {
       left_join(res_df, by = "GEOID") %>%
       mutate(lisa_cluster = factor(coalesce(lisa_cluster, "No HRI / Isolated"), levels = levels_hri))
 
+    # Prepare focal and neighboring values in their original units
+    neighbor_count <- spdep::card(lw_hri$neighbours)
+    comparison_data <- hri_valid %>%
+      st_drop_geometry() %>%
+      transmute(
+        GEOID,
+        neighbor_count = neighbor_count,
+        focal_hri = ifelse(neighbor_count > 0, HRI2020, NA_real_),
+        neighbor_hri = ifelse(
+          neighbor_count > 0,
+          lag.listw(lw_hri, HRI2020, zero.policy = TRUE),
+          NA_real_
+        )
+      )
+
+    comparison_sf <- df %>%
+      left_join(comparison_data, by = "GEOID")
+
     list(
+      comparison_sf = comparison_sf,
       sf = plot_sf,
       moran = moran_res,
       levels = levels_hri,
@@ -1110,7 +1275,32 @@ server <- function(input, output, session) {
     sim_I_1 <- as.numeric(unlist(global_bv_1$t))
     p_val_global_1 <- (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) / (length(sim_I_1) + 1)
 
+    # Prepare focal and neighboring values in their original units
+    neighbor_count <- spdep::card(lw_biv$neighbours)
+    comparison_data <- biv_data %>%
+      st_drop_geometry() %>%
+      transmute(
+        GEOID,
+        neighbor_count = neighbor_count,
+        focal_income = ifelse(neighbor_count > 0, mean_inc, NA_real_),
+        neighbor_income = ifelse(
+          neighbor_count > 0,
+          lag.listw(lw_biv, mean_inc, zero.policy = TRUE),
+          NA_real_
+        ),
+        focal_hri = ifelse(neighbor_count > 0, HRI2020, NA_real_),
+        neighbor_hri = ifelse(
+          neighbor_count > 0,
+          lag.listw(lw_biv, HRI2020, zero.policy = TRUE),
+          NA_real_
+        )
+      )
+
+    comparison_sf <- df %>%
+      left_join(comparison_data, by = "GEOID")
+
     list(
+      comparison_sf = comparison_sf,
       df1 = plot_df_1,
       df2 = plot_df_2,
       levels1 = levels_biv1,
@@ -1126,6 +1316,84 @@ server <- function(input, output, session) {
       obs_I = obs_I,
       p_val_global = p_val_global,
       spearman = spearman_res
+    )
+  })
+
+  # Comparison maps
+
+  output$map_inc_focal <- renderLeaflet({
+    res <- lisa_inc_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "focal_income",
+      "Mean income",
+      income = TRUE
+    )
+  })
+
+  output$map_inc_neighbor <- renderLeaflet({
+    res <- lisa_inc_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "neighbor_income",
+      "Neighboring mean income",
+      income = TRUE
+    )
+  })
+
+  output$map_hri_focal <- renderLeaflet({
+    res <- lisa_hri_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "focal_hri",
+      "HRI (1-4)"
+    )
+  })
+
+  output$map_hri_neighbor <- renderLeaflet({
+    res <- lisa_hri_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "neighbor_hri",
+      "Neighboring HRI (1-4)"
+    )
+  })
+
+  output$map_biv1_focal <- renderLeaflet({
+    res <- biv_lisa_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "focal_hri",
+      "HRI (1-4)"
+    )
+  })
+
+  output$map_biv1_neighbor <- renderLeaflet({
+    res <- biv_lisa_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "neighbor_income",
+      "Neighboring mean income",
+      income = TRUE
+    )
+  })
+
+  output$map_biv2_focal <- renderLeaflet({
+    res <- biv_lisa_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "focal_income",
+      "Mean income",
+      income = TRUE
+    )
+  })
+
+  output$map_biv2_neighbor <- renderLeaflet({
+    res <- biv_lisa_data()
+    build_comparison_map(
+      res$comparison_sf,
+      "neighbor_hri",
+      "Neighboring HRI (1-4)"
     )
   })
 
