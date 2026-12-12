@@ -40,6 +40,15 @@ col_neutral <- "#BDBDBD"
 col_missing <- "#777777"
 col_locator <- "#6c757d"
 
+# Historical HOLC grade colors
+holc_colors <- c(
+  "A - Best" = col_blue,
+  "B - Still Desirable" = "#56B4E9",
+  "C - Definitely Declining" = "#F0E442",
+  "D - Hazardous" = col_vermilion,
+  "Other / ungraded" = col_missing
+)
+
 
 # 3. Data and preparation
 
@@ -53,6 +62,39 @@ tracts_sf <- read_sf("data/tract_HRI_cities_sf.shp") %>%
       TRUE ~ city
     )
   ) %>%
+  st_transform(4326)
+
+# Load original HOLC boundaries and match historical cities to the app
+holc_sf <- read_sf("data/holc_zones.geojson") %>%
+  mutate(
+    urban_area = case_when(
+      city %in% c("Minneapolis", "St. Paul") & state == "MN" ~ "Twin Cities",
+      city %in% c("Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island") & state == "NY" ~ "New York",
+      city == "Milwaukee Co." & state == "WI" ~ "Milwaukee",
+      city == "Atlanta" & state == "GA" ~ "Atlanta",
+      city == "Baltimore" & state == "MD" ~ "Baltimore",
+      city == "Boston" & state == "MA" ~ "Boston",
+      city == "Chicago" & state == "IL" ~ "Chicago",
+      city == "Detroit" & state == "MI" ~ "Detroit",
+      city == "Los Angeles" & state == "CA" ~ "Los Angeles",
+      city == "New Orleans" & state == "LA" ~ "New Orleans",
+      city == "Philadelphia" & state == "PA" ~ "Philadelphia",
+      city == "Pittsburgh" & state == "PA" ~ "Pittsburgh",
+      city == "San Diego" & state == "CA" ~ "San Diego",
+      city == "San Francisco" & state == "CA" ~ "San Francisco",
+      city == "St. Louis" & state == "MO" ~ "St. Louis"
+    ),
+    grade = trimws(grade),
+    holc_grade = case_when(
+      grade == "A" ~ "A - Best",
+      grade == "B" ~ "B - Still Desirable",
+      grade == "C" ~ "C - Definitely Declining",
+      grade == "D" ~ "D - Hazardous",
+      TRUE ~ "Other / ungraded"
+    ),
+    holc_grade = factor(holc_grade, levels = names(holc_colors))
+  ) %>%
+  filter(!is.na(urban_area), !st_is_empty(geometry)) %>%
   st_transform(4326)
 
 # Prepare one locator point for each metropolitan area
@@ -355,6 +397,29 @@ ui <- page_sidebar(
 
     # Plain-language visualization guides
     conditionalPanel(
+      condition = "input.main_tabs == 'Historical Redlining'",
+      h6(strong("What You're Looking At")),
+      p(
+        style = "font-size: 0.9rem;",
+        "Digitized boundaries of neighborhoods assessed by the Home Owners' Loan Corporation (HOLC) in the 1930s and early 1940s. ",
+        "These are original historical zones, not contemporary census tracts or HRI scores."
+      ),
+      tags$ul(
+        style = "font-size: 0.88rem; padding-left: 1.1rem;",
+        tags$li(tags$b("Blue (A):"), " Best."),
+        tags$li(tags$b("Light blue (B):"), " Still Desirable."),
+        tags$li(tags$b("Yellow (C):"), " Definitely Declining."),
+        tags$li(tags$b("Vermilion (D):"), " Hazardous."),
+        tags$li(tags$b("Dark gray:"), " Other or ungraded areas.")
+      ),
+      p(
+        style = "font-size: 0.88rem;",
+        "These terms reflect HOLC's historical assessments, not our own. ",
+        "Historical survey boundaries may differ from today's city boundaries. ",
+        "Demographic and significance filters do not affect this map."
+      )
+    ),
+    conditionalPanel(
       condition = "input.main_tabs == '1. Mean Income'",
       h6(strong("What You're Looking At")),
       p(
@@ -437,7 +502,7 @@ ui <- page_sidebar(
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs != '1. Mean Income' && input.main_tabs != '2. HRI vs. Income Side-by-Side'",
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != '1. Mean Income' && input.main_tabs != '2. HRI vs. Income Side-by-Side'",
       p(
         style = "font-size: 0.88rem;",
         "High and low refer to values relative to the analytical sample mean. ",
@@ -447,14 +512,47 @@ ui <- page_sidebar(
     ),
 
     hr(),
-    helpText(
-      style = "font-size: 0.85rem;",
-      tags$b("Tip:"), " Hover over a tract to see its available income estimate, HRI score (1 = more favorable, 4 = less favorable), and cluster classification where applicable."
+    conditionalPanel(
+      condition = "input.main_tabs == 'Historical Redlining'",
+      helpText(
+        style = "font-size: 0.85rem;",
+        tags$b("Tip:"), " Hover over a historical zone to see its original label, city and grade."
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs != 'Historical Redlining'",
+      helpText(
+        style = "font-size: 0.85rem;",
+        tags$b("Tip:"), " Hover over a tract to see its available income estimate, HRI score (1 = more favorable, 4 = less favorable), and cluster classification where applicable."
+      )
     )
   ),
 
   navset_card_underline(
     id = "main_tabs",
+    nav_panel(
+      "Historical Redlining",
+      bslib::card_body(
+        fill = FALSE,
+        bslib::card(
+          full_screen = TRUE,
+          bslib::card_header("Historical HOLC Residential Security Grades"),
+          leafletOutput("map_holc", height = "620px"),
+          bslib::card_footer(
+            tags$small(
+              "Source: ",
+              tags$a(
+                "Mapping Inequality",
+                href = "https://dsl.richmond.edu/panorama/redlining/",
+                target = "_blank",
+                rel = "noopener noreferrer"
+              ),
+              ". Digitized historical HOLC survey boundaries and grades."
+            )
+          )
+        )
+      )
+    ),
     nav_panel(
       "1. Mean Income",
       bslib::card_body(
@@ -638,6 +736,43 @@ server <- function(input, output, session) {
       session,
       "city",
       selected = input$map_locator_marker_click$id
+    )
+  })
+
+  # Historical HOLC map
+
+  output$map_holc <- renderLeaflet({
+    req(input$city)
+
+    df <- holc_sf %>% filter(urban_area == input$city)
+    validate(need(nrow(df) > 0, "No historical HOLC zones available for this area."))
+
+    pal <- colorFactor(
+      palette = unname(holc_colors),
+      levels = names(holc_colors)
+    )
+
+    labels <- sprintf(
+      "<div style='font-size: 12px; line-height: 1.4;'>
+         <b style='font-size: 13px;'>Historical area %s</b><br/>
+         <b>City:</b> %s, %s<br/>
+         <b>HOLC grade:</b> %s<br/>
+         <b>Historical classification:</b> %s
+       </div>",
+      htmlEscape(ifelse(is.na(df$label) | trimws(df$label) == "", "(unlabeled)", df$label)),
+      htmlEscape(df$city),
+      htmlEscape(df$state),
+      htmlEscape(ifelse(is.na(df$grade) | df$grade == "", "Ungraded", df$grade)),
+      htmlEscape(ifelse(is.na(df$category) | trimws(df$category) == "", "Not recorded", df$category))
+    ) %>%
+      lapply(HTML)
+
+    build_choropleth_leaflet(
+      df,
+      pal,
+      df$holc_grade,
+      "Historical HOLC Grade",
+      labels
     )
   })
 
