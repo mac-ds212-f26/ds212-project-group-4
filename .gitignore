@@ -70,3 +70,4 @@ _freeze/
 *.log
 *.aux
 *.toc
+eda/census_api_key.txt
