@@ -21,7 +21,7 @@ number-depth: 2
 
 
 book:
-  title: "Downstream Effects of Redlining: A Case Study in Atlanta"
+  title: "Downstream Effects of Redlining: Historical Redlining and Contemporary Income Across U.S. Cities"
   author: ["Arun W", "Andrew L", "Bowen T"]
   date: today  # use today to update date published based on last time project was edited
   date-format: full
@@ -45,7 +45,7 @@ book:
       # footer text
 
   sidebar:
-    title: "Redlining in Atlanta"
+    title: "Downstream Effects of Redlining"
     logo: assets/sidebar-logo.png
     logo-alt: "Random negative space illustration"
     collapse-level: 2
