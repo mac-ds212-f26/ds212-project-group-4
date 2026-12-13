@@ -434,48 +434,8 @@ ui <- page_sidebar(
 
   sidebar = sidebar(
     width = 310,
-    title = div(
-      div(style = "font-weight: 600;", "Explore the Maps"),
-      div(
-        style = "font-size: 0.85rem; font-weight: 400; opacity: 0.85;",
-        "Filter by city & view plain-language guides"
-      )
-    ),
-    selectInput(
-      "city",
-      "Urban Area:",
-      choices = sort(unique(tracts_sf$city)),
-      selected = "Atlanta"
-    ),
-    leafletOutput("map_locator", height = "200px"),
-    helpText("Click a point to select an urban area."),
-    conditionalPanel(
-      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'HRI Clusters'",
-      selectInput(
-        "race_cd",
-        "Demographic Group:",
-        choices = race_choices,
-        selected = "ALL"
-      ),
-      helpText("The household-weighted average combines race groups A-G with available income estimates. Some households may be excluded from the calculation. HRI scores are not demographic-specific.")
-    ),
-    conditionalPanel(
-      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'Mean Income' && input.main_tabs != 'HRI & Income'",
-      selectInput(
-        "p_thresh",
-        "Significance Threshold:",
-        choices = c(
-          "Standard (p < 0.05)" = 0.05,
-          "Strict (p < 0.01)" = 0.01,
-          "Broad (p < 0.10)" = 0.10
-        ),
-        selected = 0.05
-      ),
-      helpText("The threshold determines which local patterns are labeled statistically significant.")
-    ),
-    hr(),
 
-    # Plain-language visualization guides
+    # 1. Plain-language visualization guides (now at the top)
     conditionalPanel(
       condition = "input.main_tabs == 'Historical Redlining'",
       h6(strong("What You're Looking At")),
@@ -605,6 +565,52 @@ ui <- page_sidebar(
     ),
 
     hr(),
+
+    # 2. Explore the Maps controls (now below the guide)
+    div(
+      class = "mb-2",
+      h6(strong("Explore the Maps"), style = "margin-bottom: 2px;"),
+      div(
+        style = "font-size: 0.85rem; opacity: 0.85;",
+        "Filter by city & view plain-language guides"
+      )
+    ),
+    selectInput(
+      "city",
+      "Urban Area:",
+      choices = sort(unique(tracts_sf$city)),
+      selected = "Atlanta"
+    ),
+    leafletOutput("map_locator", height = "200px"),
+    helpText("Click a point to select an urban area."),
+    conditionalPanel(
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'HRI Clusters'",
+      selectInput(
+        "race_cd",
+        "Demographic Group:",
+        choices = race_choices,
+        selected = "ALL"
+      ),
+      helpText("The household-weighted average combines race groups A-G with available income estimates. Some households may be excluded from the calculation. HRI scores are not demographic-specific.")
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'Mean Income' && input.main_tabs != 'HRI & Income'",
+      selectInput(
+        "p_thresh",
+        "Significance Threshold:",
+        choices = c(
+          "Standard (p < 0.05)" = 0.05,
+          "Strict (p < 0.01)" = 0.01,
+          "Broad (p < 0.10)" = 0.10
+        ),
+        selected = 0.05
+      ),
+      helpText("The threshold determines which local patterns are labeled statistically significant.")
+    ),
+
+    hr(),
+
+    # 3. Tips at the bottom
     conditionalPanel(
       condition = "input.main_tabs == 'Historical Redlining'",
       helpText(
