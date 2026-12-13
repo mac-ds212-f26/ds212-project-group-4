@@ -14,13 +14,15 @@ library(scales)
 library(knitr)
 
 options(tigris_use_cache = TRUE)
+sf_use_s2(FALSE)
+
 ```
 
 My EDA uses data from the Census Bureau's ACS five-year estimates for 2020-2024. These include separate estimates for different racial and ethnic groups. I combined these data with the Historic Redlining Indicator, which measures historical redlining at the census level. (Note: we did use the same loading and merge code, but did separate EDAs)
 
 ```{r}
-census_key <- readLines("../../ds212-portfolio-awaran-jpg/ica/census_api_key.txt")
-
+#| eval: false
+census_key <- Sys.getenv("CENSUS_API_KEY")
 # Disable spherical geometry issues during spatial joins
 sf_use_s2(FALSE)
 
@@ -130,6 +132,7 @@ write_sf(
 ```
 
 ```{r}
+#| eval: false
 income_data_sf <- read_sf("../data/raw/clean_income_data.shp")
 
 historical_redlining_indicator <- read.dbf(

@@ -144,5 +144,3 @@ ggplot(theme_long, aes(x = holc_grade, y = Percentage, fill = Theme)) +
        x = "HOLC Grade", y = "Percentage of Descriptions (%)")
 ```
 
-```
-

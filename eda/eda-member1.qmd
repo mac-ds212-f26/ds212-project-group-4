@@ -3,6 +3,7 @@ title: "Andrew Lamb EDA"
 ---
 
 ```{r}
+#| eval: false
 library(tidycensus)
 library(tigris)
 library(sf)
@@ -10,7 +11,7 @@ library(dplyr)
 library(tidyr)
 library(purrr)
 
-census_key <- readLines("../../../repos/ds212-hw-alamb378/hw03/src/census_api_key")
+census_key <- Sys.getenv("CENSUS_API_KEY")
 
 options(tigris_use_cache = TRUE)
 sf_use_s2(FALSE)
@@ -197,6 +198,7 @@ tract_clean_sf <- tract_geom %>%
 
 
 ```{r}
+#| eval: false
 library(tidycensus)
 library(dplyr)
 library(tidyr)
@@ -231,6 +233,8 @@ library(ggplot2)
 library(scales)
 library(patchwork)
 library(spdep)
+
+sf_use_s2(FALSE)
 
 tracts_sf <- read_sf("../data/processed/tract_HRI_cities_sf.shp")
 
