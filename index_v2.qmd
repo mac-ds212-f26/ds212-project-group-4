@@ -1,0 +1,100 @@
+---
+title: "Report"
+execute:
+  echo: false
+  warning: false
+  message: false
+  error: false
+format:
+  html:
+    code-tools: false
+---
+
+## Motivation
+
+In the 1930s, the federal government's Home Owners' Loan Corporation (HOLC) assigned security grades to neighborhoods across American cities. These grades reflected economic conditions, as well as the racial makeup of the neighborhoods (Nelson, n.d.). Although racially discriminatory lending practices were prohibited under the Fair Housing Act of 1968 (Federal Reserve History, 2023),research has documented lasting consequences of historical redlining for homeownership, property values, and residential segregation (Aaronson et al., 2021).
+
+Our project is motivated by an interest in understanding how historical inequities are reflected in the geographical distribution of economic status in American cities today. While we initially focused on Atlanta, we subsequently expanded our analysis to 15 U.S. urban areas to examine whether similar patterns emerge across different cities.
+We focus specifically on contemporary household income and its geographical distribution.
+
+Through these interactive maps and spatial visualizations, we want to make these relationships accessible to those interested in contemporary urban inequality and the persistence of historical factors which contribute to it.
+
+## Research Question
+
+Our central research question is:
+
+**How are historical redlining classifications associated with the geographical distribution of contemporary household income, and how does this relationship vary across cities?**
+
+To address this, we have developed three related questions to investigate:
+
+- How do historical redlining classifications correspond with contemporary patterns of household income within cities?
+- To what extent are historical redlining classifications and household incomes associated with the characteristics of surrounding neighborhoods?
+- How does the strength and geographical distribution of these associations differ across urban areas?
+
+## Background 
+
+Redlining refers to the practice of restricting access to credit on the basis of where people live, historically disadvantaging racial and ethnic minority communities (Federal Reserve History, 2023). The HOLC maps were developed as part of broader efforts to reform property appraisal practices following the housing market crisis of the Great Depression.
+Neighborhoods were assigned one of four grades: A (Best), B (Still Desirable), C (Definitely Declining), or D (Hazardous). How much private lenders actually used these maps remains debated, but the Federal Housing Administration employed similar neighborhood assessments in its mortgage insurance policies (Aaronson et al., 2021). 
+
+An important consideration when studying redlining is separating its consequences from disparities that already existed when the maps were drawn. Aaronson et al. (2021) account for these distinctions and find that some housing-market effects were more persistent along boundaries separating C- and B-graded neighborhoods than those separating D- and C-graded neighborhoods. As such, the historical consequences of unfavorable classifications were not confined to neighborhoods that received the lowest grade.
+
+## Data
+
+### Data Sources and Preparation
+
+Our analysis draws upon three datasets. We obtained digitized versions of the original HOLC maps and their accompanying neighborhood descriptions from the Mapping Inequality project (Nelson et al., 2023). The original records were produced between 1935 and 1940, drawing upon surveys of neighborhood characteristics and assessments by local real estate professionals to evaluate perceived mortgage lending risk (Aaronson et al., 2021).
+
+Our primary units of analysis are census tracts, which are geographical subdivisions of counties used to report population statistics (U.S. Census Bureau, 2026b). As historical neighborhood boundaries do not necessarily correspond with contemporary census tracts, we use the Historic Redlining Indicator (HRI) developed by Meier and Mitchell (2023), available through the Inter-university Consortium for Political and Social Research (ICPSR). The indicator was developed to facilitate quantitative research on historical redlining. It assigns numerical values to historical grades, from 1 (A) to 4 (D), and weights them according to their geographical overlap with census tracts. This allows for a chronologically continuous measure of classifications, which can be compared with contemporary data.
+
+Our household income data come from the U.S. Census Bureau's American Community Survey (ACS) five-year estimates for 2020–2024, which we accessed through the Census API using the `tidycensus` package (U.S. Census Bureau, 2026a). The ACS continuously collects imformation from a sample of residents through questionnaires and interviews, which collect updated demographic, social, and economic statistics (U.S. Census Bureau, n.d.). The five-year estimates allow us to examine income at the census tract level, with income measured in 2024 inflation-adjusted dollars.
+
+We reorganized the income and household count estimates by census tract and demographic group. We calculated mean household income by dividing aggregate household income by the number of households within each demographic group. We then calculated household averages across racial categories to obtain overall estimates of mean household income.
+
+After filtering the data for city boundaries, we merged the income estimates and HRI scores using census tract identifiers. The final dataset contains 6,882 census tracts, of which 5,469 have both an HRI score and an available estimate of mean household income.
+
+```{r}
+library(tidyverse)
+library(sf)
+library(spdep)
+library(leaflet)
+library(knitr)
+
+sf_use_s2(FALSE)
+
+# Load processed data
+tracts_sf <- read_sf("data/processed/tract_HRI_cities_sf.shp") %>%
+  mutate(
+    city = case_when(
+      city %in% c("Minneapolis", "St. Paul", "Saint Paul", "St Paul") ~ "Twin Cities",
+      substr(GEOID, 1, 5) %in% c("27053", "27123") ~ "Twin Cities",
+      TRUE ~ city
+    )
+  ) %>%
+  st_transform(4326)
+
+# Calculate overall mean household income
+tract_data <- tracts_sf %>%
+  st_drop_geometry() %>%
+  filter(race_cd %in% LETTERS[1:7]) %>%
+  group_by(GEOID, city, trct_nm) %>%
+  summarise(
+    HRI2020 = first(HRI2020),
+    total_hh = sum(hoshlds, na.rm = TRUE),
+    mean_inc = sum(men_ncm * hoshlds, na.rm = TRUE) /
+      sum(hoshlds[!is.na(men_ncm)], na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    mean_inc = if_else(is.finite(mean_inc), mean_inc, NA_real_)
+  )
+
+# Reattach tract geometries
+tract_all <- tracts_sf %>%
+  select(GEOID) %>%
+  distinct(GEOID, .keep_all = TRUE) %>%
+  left_join(tract_data, by = "GEOID")
+```
+
+
+## Works Cited
+
