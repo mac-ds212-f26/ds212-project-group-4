@@ -97,7 +97,7 @@ holc_sf <- read_sf("data/holc_zones.geojson") %>%
   filter(!is.na(urban_area), !st_is_empty(geometry)) %>%
   st_transform(4326)
 
-# Prepare one locator point for each metropolitan area
+# Prepare one locator point for each urban area
 locator_sf <- tracts_sf %>%
   distinct(GEOID, .keep_all = TRUE) %>%
   filter(!is.na(city), !st_is_empty(geometry)) %>%
@@ -126,10 +126,15 @@ race_choices <- c(
 # 4. Visualization functions
 
 # Create consistent hover labels for maps
-make_hover_labels <- function(df, cluster_col = NULL, cluster_label = "LISA Cluster") {
+make_hover_labels <- function(df, cluster_col = NULL, cluster_label = "LISA Cluster", show_income = TRUE) {
   hri_str <- ifelse(is.na(df$HRI2020), "N/A (No HRI score)", sprintf("%.2f", df$HRI2020))
-  inc_str <- ifelse(is.na(df$mean_inc), "N/A", dollar(round(df$mean_inc, 0)))
-  hh_str <- ifelse(is.na(df$total_hh), "0", comma(df$total_hh))
+  income_line <- if (show_income) {
+    inc_str <- ifelse(is.na(df$mean_inc), "N/A", dollar(round(df$mean_inc, 0)))
+    hh_str <- ifelse(is.na(df$total_hh), "N/A", comma(df$total_hh))
+    sprintf("<br/><b>Mean Income:</b> %s<br/><b>Total estimated households:</b> %s", inc_str, hh_str)
+  } else {
+    ""
+  }
 
   cluster_line <- if (!is.null(cluster_col)) {
     sprintf("<br/><b>%s:</b> %s", cluster_label, as.character(df[[cluster_col]]))
@@ -140,11 +145,9 @@ make_hover_labels <- function(df, cluster_col = NULL, cluster_label = "LISA Clus
   sprintf(
     "<div style='font-size: 12px; line-height: 1.4;'>
        <b style='font-size: 13px;'>%s</b><br/>
-       <b>HRI 2020 Score:</b> %s<br/>
-       <b>Mean Income:</b> %s<br/>
-       <b>Households:</b> %s%s
+       <b>HRI 2020 Score:</b> %s%s%s
      </div>",
-    df$trct_nm, hri_str, inc_str, hh_str, cluster_line
+    htmlEscape(df$trct_nm), hri_str, income_line, cluster_line
   ) %>%
     lapply(HTML)
 }
@@ -152,7 +155,6 @@ make_hover_labels <- function(df, cluster_col = NULL, cluster_label = "LISA Clus
 # Shorten legend labels without changing the cluster classifications
 cluster_labels <- function(values) {
   labels <- sub(" \\(.*\\)$", "", values)
-  labels[labels %in% c("Missing / Isolated", "No HRI / Isolated")] <- "Missing / excluded"
   labels
 }
 
@@ -314,15 +316,15 @@ build_moran_scatterplot <- function(
     y = lag_scaled,
     cluster = cluster_vec
   ) %>%
-    filter(!is.na(x), !is.na(y))
+    filter(is.finite(x), is.finite(y))
 
   x_rng <- range(plot_df$x, na.rm = TRUE)
   y_rng <- range(plot_df$y, na.rm = TRUE)
 
   # Shapes distinguish the four quadrants in addition to color
-  shape_map <- setNames(c(16, 17, 15, 18, 1), names(palette_map))
+  shape_map <- setNames(c(16, 17, 15, 18, 1, 4), names(palette_map))
 
-  ggplot(plot_df, aes(x = x, y = y, color = cluster, shape = cluster)) +
+  ggplot(plot_df, aes(x = x, y = y)) +
     geom_hline(
       yintercept = 0, linetype = "dashed",
       color = "#666666", linewidth = 0.6
@@ -331,9 +333,9 @@ build_moran_scatterplot <- function(
       xintercept = 0, linetype = "dashed",
       color = "#666666", linewidth = 0.6
     ) +
-    geom_point(alpha = 0.85, size = 2.4) +
+    geom_point(aes(color = cluster, shape = cluster), alpha = 0.85, size = 2.4) +
     geom_smooth(
-      aes(group = 1), method = "lm", se = FALSE,
+      method = "lm", formula = y ~ x, se = FALSE,
       color = "#111111", linewidth = 0.9
     ) +
     scale_color_manual(
@@ -369,22 +371,24 @@ build_moran_scatterplot <- function(
 
 # 5. Spatial weights
 
-# Project to meters for planar contiguity and remove isolates where possible
+# Project to meters for planar contiguity and remove isolated tracts
 build_connected_weights <- function(sf_sub) {
   sf_planar <- st_transform(sf_sub, 3857)
   nb <- spdep::poly2nb(sf_planar, queen = TRUE)
   has_neighbors <- spdep::card(nb) > 0
 
-  while (!all(has_neighbors) && sum(has_neighbors) > 5) {
+  while (!all(has_neighbors)) {
+    validate(need(sum(has_neighbors) > 5, "Not enough tracts with usable neighbors (at least six required)."))
     sf_sub <- sf_sub[has_neighbors, ]
     sf_planar <- sf_planar[has_neighbors, ]
     nb <- spdep::poly2nb(sf_planar, queen = TRUE)
     has_neighbors <- spdep::card(nb) > 0
   }
+  validate(need(nrow(sf_sub) > 5, "Not enough tracts with usable neighbors (at least six required)."))
 
   list(
     sf = sf_sub,
-    lw = spdep::nb2listw(nb, style = "W", zero.policy = TRUE)
+    lw = spdep::nb2listw(nb, style = "W", zero.policy = FALSE)
   )
 }
 
@@ -446,14 +450,14 @@ ui <- page_sidebar(
     leafletOutput("map_locator", height = "200px"),
     helpText("Click a point to select an urban area."),
     conditionalPanel(
-      condition = "input.main_tabs != 'Historical Redlining'",
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'HRI Clusters'",
       selectInput(
         "race_cd",
         "Demographic Group:",
         choices = race_choices,
         selected = "ALL"
       ),
-      helpText("The household-weighted average combines race groups A-G. HRI scores are not demographic-specific.")
+      helpText("The household-weighted average combines race groups A-G with available income estimates. Some households may be excluded from the calculation. HRI scores are not demographic-specific.")
     ),
     conditionalPanel(
       condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'Mean Income' && input.main_tabs != 'HRI & Income'",
@@ -536,7 +540,7 @@ ui <- page_sidebar(
       h6(strong("What You're Looking At")),
       p(
         style = "font-size: 0.9rem;",
-        "Shows how relatively high and low Historic Redlining Indicator (HRI) scores cluster across neighboring tracts. Higher scores indicate less favorable historical assessments."
+        "Shows how relatively high and low Historic Redlining Indicator (HRI) scores cluster across neighboring tracts. Higher scores indicate less favorable historical assessments. HRI scores do not depend on the demographic selection."
       ),
       tags$ul(
         style = "font-size: 0.88rem; padding-left: 1.1rem;",
@@ -582,20 +586,20 @@ ui <- page_sidebar(
         style = "font-size: 0.88rem;",
         "Local Indicators of Spatial Association (LISA) identify patterns for individual census tracts and their neighbors. ",
         "High and low refer to values relative to the analytical sample mean. ",
-        tags$b("Light gray"), " indicates no statistically significant local pattern at the selected threshold; ",
-        tags$b("dark gray"), " indicates missing or excluded observations."
+        tags$b("Light gray"), " indicates no classified significant local pattern at the selected threshold; ",
+        tags$b("dark gray"), " indicates missing data, no usable neighbors or an unavailable local test."
       ),
       p(
         style = "font-size: 0.88rem;",
         "The comparison maps below show the value for each focal tract and the average for its included neighbors. ",
         "Neighbors share an edge or corner and have the data required for this analysis. ",
         "Each neighboring tract receives equal weight. Hover to see the value and number of neighbors. ",
-        "Gray areas lack the required data or usable neighbors."
+        "Dark gray on the comparison maps indicates missing required data or no usable neighbors. A tract may have usable values even if its local significance test is unavailable."
       ),
       p(
         style = "font-size: 0.88rem;",
         "The Moran scatterplot compares standardized focal values with standardized values averaged across neighbors. ",
-        "Global Moran's I summarizes the overall spatial association. Local significance tests are exploratory and are not adjusted for multiple testing. ",
+        "Global Moran's I summarizes the overall spatial association. Global univariate tests assess positive autocorrelation; global bivariate tests use two-sided joint permutations of paired values. Local tests are two-sided (analytical for univariate, 499 conditional simulations without replacement for bivariate). Local tests are exploratory and are not adjusted for multiple testing. Interpret very small samples cautiously. ",
         "These patterns show associations, not causal effects of redlining."
       )
     ),
@@ -609,10 +613,17 @@ ui <- page_sidebar(
       )
     ),
     conditionalPanel(
-      condition = "input.main_tabs != 'Historical Redlining'",
+      condition = "input.main_tabs != 'Historical Redlining' && input.main_tabs != 'HRI Clusters'",
       helpText(
         style = "font-size: 0.85rem;",
         tags$b("Tip:"), " Hover over a tract to see its available income estimate, HRI score (1 = more favorable, 4 = less favorable), and cluster classification where applicable."
+      )
+    ),
+    conditionalPanel(
+      condition = "input.main_tabs == 'HRI Clusters'",
+      helpText(
+        style = "font-size: 0.85rem;",
+        tags$b("Tip:"), " Hover over a tract to see its HRI score and local cluster classification."
       )
     )
   ),
@@ -842,7 +853,7 @@ server <- function(input, output, session) {
         group_by(GEOID, trct_nm) %>%
         summarise(
           HRI2020 = first(HRI2020),
-          total_hh = sum(hoshlds, na.rm = TRUE),
+          total_hh = if (all(is.na(hoshlds))) NA_real_ else sum(hoshlds, na.rm = TRUE),
           mean_inc = sum(men_ncm * hoshlds, na.rm = TRUE) / sum(hoshlds[!is.na(men_ncm)], na.rm = TRUE),
           .groups = "drop"
         ) %>%
@@ -887,7 +898,7 @@ server <- function(input, output, session) {
       )
   })
 
-  # Update metropolitan area selection when a locator point is clicked
+  # Update urban area selection when a locator point is clicked
   observeEvent(input$map_locator_marker_click, {
     updateSelectInput(
       session,
@@ -1043,20 +1054,21 @@ server <- function(input, output, session) {
 
   lisa_inc_data <- reactive({
     df <- city_tracts()
-    inc_valid <- df %>% filter(!is.na(mean_inc))
+    inc_valid <- df %>% filter(is.finite(mean_inc))
     validate(need(nrow(inc_valid) > 5, "Not enough valid tracts to compute spatial autocorrelation."))
 
     conn <- build_connected_weights(inc_valid)
     inc_valid <- conn$sf
     lw_inc <- conn$lw
-    validate(need(nrow(inc_valid) > 5, "Not enough connected tracts for spatial autocorrelation."))
+    validate(need(is.finite(sd(inc_valid$mean_inc)) && sd(inc_valid$mean_inc) > 0,
+                  "Income estimates do not vary sufficiently in this sample."))
 
-    moran_res <- moran.test(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
-    local_m <- localmoran(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
+    moran_res <- moran.test(inc_valid$mean_inc, lw_inc, alternative = "greater", zero.policy = FALSE)
+    local_m <- localmoran(inc_valid$mean_inc, lw_inc, alternative = "two.sided", zero.policy = FALSE)
 
-    inc_scaled <- as.numeric(unlist(scale(inc_valid$mean_inc)))
-    lag_scaled <- as.numeric(unlist(lag.listw(lw_inc, inc_scaled, zero.policy = TRUE)))
-    p_vals <- as.numeric(unlist(local_m[, 5]))
+    inc_scaled <- as.numeric(scale(inc_valid$mean_inc))
+    lag_scaled <- as.numeric(lag.listw(lw_inc, inc_scaled, zero.policy = TRUE))
+    p_vals <- as.numeric(local_m[, 5])
     thresh <- as.numeric(input$p_thresh)
 
     levels_inc <- c(
@@ -1065,25 +1077,27 @@ server <- function(input, output, session) {
       "High-Low (High Outlier)",
       "Low-High (Low Outlier)",
       "Not Significant",
-      "Missing / Isolated"
+      "Missing / excluded"
     )
 
     res_df <- inc_valid %>%
       st_drop_geometry() %>%
       mutate(
         lisa_cluster = case_when(
-          p_vals >= thresh ~ "Not Significant",
+          !is.finite(p_vals) | p_vals < 0 | p_vals > 1 ~ "Missing / excluded",
+          p_vals >= thresh | inc_scaled == 0 | lag_scaled == 0 ~ "Not Significant",
           inc_scaled > 0 & lag_scaled > 0 ~ "High-High (Affluent Cluster)",
           inc_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low-Income Cluster)",
           inc_scaled > 0 & lag_scaled < 0 ~ "High-Low (High Outlier)",
-          inc_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)"
+          inc_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)",
+          TRUE ~ "Missing / excluded"
         )
       ) %>%
       select(GEOID, lisa_cluster)
 
     plot_sf <- df %>%
       left_join(res_df, by = "GEOID") %>%
-      mutate(lisa_cluster = factor(coalesce(lisa_cluster, "Missing / Isolated"), levels = levels_inc))
+      mutate(lisa_cluster = factor(coalesce(lisa_cluster, "Missing / excluded"), levels = levels_inc))
 
     # Prepare focal and neighboring values in their original units
     neighbor_count <- spdep::card(lw_inc$neighbours)
@@ -1117,21 +1131,27 @@ server <- function(input, output, session) {
   # Univariate LISA: HRI
 
   lisa_hri_data <- reactive({
-    df <- city_tracts()
-    hri_valid <- df %>% filter(!is.na(HRI2020))
+    req(input$city)
+    df <- tracts_sf %>%
+      filter(city == input$city) %>%
+      distinct(GEOID, .keep_all = TRUE) %>%
+      select(GEOID, trct_nm, HRI2020) %>%
+      arrange(GEOID)
+    hri_valid <- df %>% filter(is.finite(HRI2020))
     validate(need(nrow(hri_valid) > 5, "Not enough tracts with HRI scores in this city."))
 
     conn <- build_connected_weights(hri_valid)
     hri_valid <- conn$sf
     lw_hri <- conn$lw
-    validate(need(nrow(hri_valid) > 5, "Not enough connected HRI tracts in this city."))
+    validate(need(is.finite(sd(hri_valid$HRI2020)) && sd(hri_valid$HRI2020) > 0,
+                  "HRI scores do not vary sufficiently in this sample."))
 
-    moran_res <- moran.test(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
-    local_m <- localmoran(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
+    moran_res <- moran.test(hri_valid$HRI2020, lw_hri, alternative = "greater", zero.policy = FALSE)
+    local_m <- localmoran(hri_valid$HRI2020, lw_hri, alternative = "two.sided", zero.policy = FALSE)
 
-    hri_scaled <- as.numeric(unlist(scale(hri_valid$HRI2020)))
-    lag_scaled <- as.numeric(unlist(lag.listw(lw_hri, hri_scaled, zero.policy = TRUE)))
-    p_vals <- as.numeric(unlist(local_m[, 5]))
+    hri_scaled <- as.numeric(scale(hri_valid$HRI2020))
+    lag_scaled <- as.numeric(lag.listw(lw_hri, hri_scaled, zero.policy = TRUE))
+    p_vals <- as.numeric(local_m[, 5])
     thresh <- as.numeric(input$p_thresh)
 
     levels_hri <- c(
@@ -1140,25 +1160,27 @@ server <- function(input, output, session) {
       "High-Low (High Outlier)",
       "Low-High (Low Outlier)",
       "Not Significant",
-      "No HRI / Isolated"
+      "Missing / excluded"
     )
 
     res_df <- hri_valid %>%
       st_drop_geometry() %>%
       mutate(
         lisa_cluster = case_when(
-          p_vals >= thresh ~ "Not Significant",
+          !is.finite(p_vals) | p_vals < 0 | p_vals > 1 ~ "Missing / excluded",
+          p_vals >= thresh | hri_scaled == 0 | lag_scaled == 0 ~ "Not Significant",
           hri_scaled > 0 & lag_scaled > 0 ~ "High-High (High HRI Cluster)",
           hri_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low HRI Cluster)",
           hri_scaled > 0 & lag_scaled < 0 ~ "High-Low (High Outlier)",
-          hri_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)"
+          hri_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)",
+          TRUE ~ "Missing / excluded"
         )
       ) %>%
       select(GEOID, lisa_cluster)
 
     plot_sf <- df %>%
       left_join(res_df, by = "GEOID") %>%
-      mutate(lisa_cluster = factor(coalesce(lisa_cluster, "No HRI / Isolated"), levels = levels_hri))
+      mutate(lisa_cluster = factor(coalesce(lisa_cluster, "Missing / excluded"), levels = levels_hri))
 
     # Prepare focal and neighboring values in their original units
     neighbor_count <- spdep::card(lw_hri$neighbours)
@@ -1193,18 +1215,23 @@ server <- function(input, output, session) {
 
   biv_lisa_data <- reactive({
     df <- city_tracts()
-    biv_data <- df %>% filter(!is.na(HRI2020), !is.na(mean_inc))
+    biv_data <- df %>% filter(is.finite(HRI2020), is.finite(mean_inc))
     validate(need(nrow(biv_data) > 5, "Not enough complete cases (HRI + Income) for bivariate analysis."))
 
     conn <- build_connected_weights(biv_data)
     biv_data <- conn$sf
     lw_biv <- conn$lw
-    validate(need(nrow(biv_data) > 5, "Not enough connected complete cases for bivariate analysis."))
+    validate(
+      need(is.finite(sd(biv_data$HRI2020)) && sd(biv_data$HRI2020) > 0,
+           "HRI scores do not vary sufficiently in this sample."),
+      need(is.finite(sd(biv_data$mean_inc)) && sd(biv_data$mean_inc) > 0,
+           "Income estimates do not vary sufficiently in this sample.")
+    )
 
-    hri_scaled <- as.numeric(unlist(scale(biv_data$HRI2020)))
-    inc_scaled <- as.numeric(unlist(scale(biv_data$mean_inc)))
-    lag_inc_scaled <- as.numeric(unlist(lag.listw(lw_biv, inc_scaled, zero.policy = TRUE)))
-    lag_hri_scaled <- as.numeric(unlist(lag.listw(lw_biv, hri_scaled, zero.policy = TRUE)))
+    hri_scaled <- as.numeric(scale(biv_data$HRI2020))
+    inc_scaled <- as.numeric(scale(biv_data$mean_inc))
+    lag_inc_scaled <- as.numeric(lag.listw(lw_biv, inc_scaled, zero.policy = TRUE))
+    lag_hri_scaled <- as.numeric(lag.listw(lw_biv, hri_scaled, zero.policy = TRUE))
     thresh <- as.numeric(input$p_thresh)
 
     # HRI (focal) vs. neighboring income
@@ -1214,35 +1241,39 @@ server <- function(input, output, session) {
       "High HRI - Low Income",
       "Low HRI - High Income",
       "Not Significant",
-      "No HRI / Isolated"
+      "Missing / excluded"
     )
 
-    set.seed(123)
     local_bv_1 <- localmoran_bv(
       x = biv_data$HRI2020,
       y = biv_data$mean_inc,
       listw = lw_biv,
       nsim = 499,
-      zero.policy = TRUE
+      alternative = "two.sided",
+      iseed = 1L,
+      no_repeat_in_row = TRUE,
+      zero.policy = FALSE
     )
-    p_vals_1 <- as.numeric(unlist(local_bv_1[, "Pr(folded) Sim"]))
+    p_vals_1 <- as.numeric(local_bv_1[, "Pr(z != E(Ibvi)) Sim"])
 
     biv_res_1 <- biv_data %>%
       st_drop_geometry() %>%
       mutate(
         biv_cluster_1 = case_when(
-          p_vals_1 >= thresh ~ "Not Significant",
+          !is.finite(p_vals_1) | p_vals_1 < 0 | p_vals_1 > 1 ~ "Missing / excluded",
+          p_vals_1 >= thresh | hri_scaled == 0 | lag_inc_scaled == 0 ~ "Not Significant",
           hri_scaled > 0 & lag_inc_scaled > 0 ~ "High HRI - High Income",
           hri_scaled < 0 & lag_inc_scaled < 0 ~ "Low HRI - Low Income",
           hri_scaled > 0 & lag_inc_scaled < 0 ~ "High HRI - Low Income",
-          hri_scaled < 0 & lag_inc_scaled > 0 ~ "Low HRI - High Income"
+          hri_scaled < 0 & lag_inc_scaled > 0 ~ "Low HRI - High Income",
+          TRUE ~ "Missing / excluded"
         )
       ) %>%
       select(GEOID, biv_cluster_1)
 
     plot_df_1 <- df %>%
       left_join(biv_res_1, by = "GEOID") %>%
-      mutate(biv_cluster_1 = factor(coalesce(biv_cluster_1, "No HRI / Isolated"), levels = levels_biv1))
+      mutate(biv_cluster_1 = factor(coalesce(biv_cluster_1, "Missing / excluded"), levels = levels_biv1))
 
     # Mean income (focal) vs. neighboring HRI
     levels_biv2 <- c(
@@ -1251,7 +1282,7 @@ server <- function(input, output, session) {
       "High Income - Low HRI",
       "Low Income - High HRI",
       "Not Significant",
-      "No HRI / Isolated"
+      "Missing / excluded"
     )
 
     set.seed(123)
@@ -1261,48 +1292,45 @@ server <- function(input, output, session) {
       listw = lw_biv,
       nsim = 499
     )
-    obs_I <- as.numeric(unlist(global_bv$t0))[1]
-    sim_I <- as.numeric(unlist(global_bv$t))
+    obs_I <- as.numeric(global_bv$t0)[1]
+    sim_I <- as.numeric(global_bv$t)
     p_val_global <- (sum(abs(sim_I) >= abs(obs_I)) + 1) / (length(sim_I) + 1)
 
-    set.seed(123)
     local_bv_2 <- localmoran_bv(
       x = biv_data$mean_inc,
       y = biv_data$HRI2020,
       listw = lw_biv,
       nsim = 499,
-      zero.policy = TRUE
+      alternative = "two.sided",
+      iseed = 1L,
+      no_repeat_in_row = TRUE,
+      zero.policy = FALSE
     )
-    p_vals_2 <- as.numeric(unlist(local_bv_2[, "Pr(folded) Sim"]))
+    p_vals_2 <- as.numeric(local_bv_2[, "Pr(z != E(Ibvi)) Sim"])
 
     biv_res_2 <- biv_data %>%
       st_drop_geometry() %>%
       mutate(
         biv_cluster_2 = case_when(
-          p_vals_2 >= thresh ~ "Not Significant",
+          !is.finite(p_vals_2) | p_vals_2 < 0 | p_vals_2 > 1 ~ "Missing / excluded",
+          p_vals_2 >= thresh | inc_scaled == 0 | lag_hri_scaled == 0 ~ "Not Significant",
           inc_scaled > 0 & lag_hri_scaled > 0 ~ "High Income - High HRI",
           inc_scaled < 0 & lag_hri_scaled < 0 ~ "Low Income - Low HRI",
           inc_scaled > 0 & lag_hri_scaled < 0 ~ "High Income - Low HRI",
-          inc_scaled < 0 & lag_hri_scaled > 0 ~ "Low Income - High HRI"
+          inc_scaled < 0 & lag_hri_scaled > 0 ~ "Low Income - High HRI",
+          TRUE ~ "Missing / excluded"
         )
       ) %>%
       select(GEOID, biv_cluster_2)
 
     plot_df_2 <- df %>%
       left_join(biv_res_2, by = "GEOID") %>%
-      mutate(biv_cluster_2 = factor(coalesce(biv_cluster_2, "No HRI / Isolated"), levels = levels_biv2))
-
-    spearman_res <- cor.test(
-      biv_data$HRI2020,
-      biv_data$mean_inc,
-      method = "spearman",
-      exact = FALSE
-    )
+      mutate(biv_cluster_2 = factor(coalesce(biv_cluster_2, "Missing / excluded"), levels = levels_biv2))
 
     set.seed(123)
     global_bv_1 <- moran_bv(x = biv_data$HRI2020, y = biv_data$mean_inc, listw = lw_biv, nsim = 499)
-    obs_I_1 <- as.numeric(unlist(global_bv_1$t0))[1]
-    sim_I_1 <- as.numeric(unlist(global_bv_1$t))
+    obs_I_1 <- as.numeric(global_bv_1$t0)[1]
+    sim_I_1 <- as.numeric(global_bv_1$t)
     p_val_global_1 <- (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) / (length(sim_I_1) + 1)
 
     # Prepare focal and neighboring values in their original units
@@ -1344,8 +1372,7 @@ server <- function(input, output, session) {
       obs_I_1 = obs_I_1,
       p_val_global_1 = p_val_global_1,
       obs_I = obs_I,
-      p_val_global = p_val_global,
-      spearman = spearman_res
+      p_val_global = p_val_global
     )
   })
 
@@ -1476,7 +1503,8 @@ server <- function(input, output, session) {
       "Low-Low (Low-Income Cluster)" = col_vermilion,
       "High-Low (High Outlier)" = col_green,
       "Low-High (Low Outlier)" = col_purple,
-      "Not Significant" = col_neutral
+      "Not Significant" = col_neutral,
+      "Missing / excluded" = col_missing
     )
     build_moran_scatterplot(
       x_scaled = res$x_scaled,
@@ -1521,7 +1549,7 @@ server <- function(input, output, session) {
       levels = res$levels
     )
 
-    labels <- make_hover_labels(res$sf, cluster_col = "lisa_cluster", cluster_label = "HRI LISA")
+    labels <- make_hover_labels(res$sf, cluster_col = "lisa_cluster", cluster_label = "HRI LISA", show_income = FALSE)
     build_choropleth_leaflet(
       res$sf,
       pal,
@@ -1538,7 +1566,8 @@ server <- function(input, output, session) {
       "Low-Low (Low HRI Cluster)" = col_blue,
       "High-Low (High Outlier)" = col_purple,
       "Low-High (Low Outlier)" = col_green,
-      "Not Significant" = col_neutral
+      "Not Significant" = col_neutral,
+      "Missing / excluded" = col_missing
     )
     build_moran_scatterplot(
       x_scaled = res$x_scaled,
@@ -1600,7 +1629,8 @@ server <- function(input, output, session) {
       "Low HRI - Low Income" = col_purple,
       "High HRI - Low Income" = col_vermilion,
       "Low HRI - High Income" = col_blue,
-      "Not Significant" = col_neutral
+      "Not Significant" = col_neutral,
+      "Missing / excluded" = col_missing
     )
     build_moran_scatterplot(
       x_scaled = res$hri_scaled,
@@ -1662,7 +1692,8 @@ server <- function(input, output, session) {
       "Low Income - Low HRI" = col_green,
       "High Income - Low HRI" = col_blue,
       "Low Income - High HRI" = col_vermilion,
-      "Not Significant" = col_neutral
+      "Not Significant" = col_neutral,
+      "Missing / excluded" = col_missing
     )
     build_moran_scatterplot(
       x_scaled = res$inc_scaled,
