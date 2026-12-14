@@ -19,6 +19,10 @@ We focus specifically on contemporary household income and its geographical dist
 
 Through these interactive maps and spatial visualizations, we want to make these relationships accessible to those interested in contemporary urban inequality and the persistence of historical factors which contribute to it.
 
+A summary of our main findings is available on our
+[Project Presentation](presentation.qmd) page, including
+the recorded presentation and accompanying slides.
+
 ## Research Question
 
 Our central research question is:

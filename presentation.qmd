@@ -1,0 +1,23 @@
+---
+title: "Project Presentation"
+number-sections: false
+---
+
+Our final presentation summarizes the principal findings of our analysis of historical redlining and contemporary household income across 15 U.S. urban areas.
+
+## Recorded Presentation
+
+## Presentation Slides
+
+<iframe
+  src="presentation/final-presentation.pdf"
+  width="100%"
+  height="650px"
+  style="border: 1px solid #ddd;"
+  title="Final Project Presentation Slides">
+</iframe>
+
+[Download the presentation slides (PDF)](presentation/final-presentation.pdf)
+
+For a more detailed discussion of the data, methodology, and findings, see our [full report](index.qmd). To investigate these relationships at your own leisure, visit our [Interactive Explorer](interactive-explorer.qmd).
+
