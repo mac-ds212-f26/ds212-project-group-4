@@ -225,13 +225,13 @@ tract_HRI_sf <- income_data_sf %>%
 
 
 ```{r}
-#library(SmartEDA)
+library(SmartEDA)
 library(sf)
 library(dplyr)
 library(ggplot2)
 library(scales)
-#library(patchwork)
-#library(spdep)
+library(patchwork)
+library(spdep)
 
 #sf_use_s2(FALSE)
 
