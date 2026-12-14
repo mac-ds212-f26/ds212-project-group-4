@@ -1,11 +1,16 @@
 ---
-title: "Changing_Data"
+title: "Data Wrangling"
 format: html
+execute:
+  echo: true
+  eval: false
 ---
 
 ## Goal
 
-> Fix the combinded data to fix the missing HRI data for Minneapolis
+Fix the combined ddata to fix the missing HRI data for Minneapolis.
+
+The following code documents the data acquisition and wrangling procedures used to address missing HRI data in the Twin Cities. These procedures are not executed during website rendering because they require external API access. The processed data are stored in the project repository and used directly in our subsequent analyses.
 
 ## Pulling Census data
 
@@ -16,7 +21,7 @@ library(tidyr)
 library(sf)
 library(foreign)
 
-census_key <- readLines("../../../repos/ds212-hw-alamb378/hw03/src/census_api_key")
+census_key <- Sys.getenv("CENSUS_API_KEY")
 
 # Disable spherical geometry issues during spatial joins
 sf_use_s2(FALSE)

@@ -1,7 +1,15 @@
 ---
-title: "converting_geomitery"
+title: "Converting Geometry"
 format: html
+execute:
+  echo: true
+  eval: false
 ---
+
+
+This notebook documents our exploratory approach to converting contemporary census tract measurements to historical HOLC boundaries using area-weighted interpolation. Our final analysis instead uses contemporary census tracts as the primary units of analysis.
+The code below is retained to document our research and data-wrangling process but is not executed during website rendering.
+
 
 ```{r}
 library(sf)
@@ -11,8 +19,6 @@ library(scales)
 library(patchwork)
 library(spdep)
 ```
-
-
 
 ## Loading in both data scources
 
