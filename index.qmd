@@ -1,10 +1,1218 @@
 ---
 title: "Report"
+execute:
+  echo: false
+  warning: false
+  message: false
+  error: false
+format:
+  html:
+    code-tools: false
 ---
 
-Your report goes here.
+## Motivation
+
+In the 1930s, the federal government's Home Owners' Loan Corporation (HOLC) assigned security grades to neighborhoods across American cities. These grades reflected economic conditions, as well as the racial makeup of the neighborhoods (Nelson, n.d.). Although racially discriminatory lending practices were prohibited under the Fair Housing Act of 1968 (Federal Reserve History, 2023),research has documented lasting consequences of historical redlining for homeownership, property values, and residential segregation (Aaronson et al., 2021).
+
+Our project is motivated by an interest in understanding how historical inequities are reflected in the geographical distribution of economic status in American cities today. While we initially focused on Atlanta, we subsequently expanded our analysis to 15 U.S. urban areas to examine whether similar patterns emerge across different cities.
+We focus specifically on contemporary household income and its geographical distribution.
+
+Through these interactive maps and spatial visualizations, we want to make these relationships accessible to those interested in contemporary urban inequality and the persistence of historical factors which contribute to it.
+
+## Research Question
+
+Our central research question is:
+
+**How are historical redlining classifications associated with the geographical distribution of contemporary household income, and how does this relationship vary across cities?**
+
+To address this, we have developed three related questions to investigate:
+
+- How do historical redlining classifications correspond with contemporary patterns of household income within cities?
+- To what extent are historical redlining classifications and household incomes associated with the characteristics of surrounding neighborhoods?
+- How does the strength and geographical distribution of these associations differ across urban areas?
+
+## Background 
+
+Redlining refers to the practice of restricting access to credit on the basis of where people live, historically disadvantaging racial and ethnic minority communities (Federal Reserve History, 2023). The HOLC maps were developed as part of broader efforts to reform property appraisal practices following the housing market crisis of the Great Depression.
+Neighborhoods were assigned one of four grades: A (Best), B (Still Desirable), C (Definitely Declining), or D (Hazardous). How much private lenders actually used these maps remains debated, but the Federal Housing Administration employed similar neighborhood assessments in its mortgage insurance policies (Aaronson et al., 2021). 
+
+An important consideration when studying redlining is separating its consequences from disparities that already existed when the maps were drawn. Aaronson et al. (2021) account for these distinctions and find that some housing-market effects were more persistent along boundaries separating C- and B-graded neighborhoods than those separating D- and C-graded neighborhoods. As such, the historical consequences of unfavorable classifications were not confined to neighborhoods that received the lowest grade.
+
+## Data
+
+### Data Sources and Preparation
+
+Our analysis draws upon three datasets. We obtained digitized versions of the original HOLC maps and their accompanying neighborhood descriptions from the Mapping Inequality project (Nelson et al., 2023). The original records were produced between 1935 and 1940, drawing upon surveys of neighborhood characteristics and assessments by local real estate professionals to evaluate perceived mortgage lending risk (Aaronson et al., 2021).
+
+Our primary units of analysis are census tracts, which are geographical subdivisions of counties used to report population statistics (U.S. Census Bureau, 2026b). As historical neighborhood boundaries do not necessarily correspond with contemporary census tracts, we use the Historic Redlining Indicator (HRI) developed by Meier and Mitchell (2023), available through the Inter-university Consortium for Political and Social Research (ICPSR). The indicator was developed to facilitate quantitative research on historical redlining. It assigns numerical values to historical grades, from 1 (A) to 4 (D), and weights them according to their geographical overlap with census tracts.   This provides a continuous numerical measure of historical classifications, with higher values indicating less favorable historical assessments, which can be compared with contemporary data.
+
+Our household income data come from the U.S. Census Bureau's American Community Survey (ACS) five-year estimates for 2020–2024, which we accessed through the Census API using the `tidycensus` package (U.S. Census Bureau, 2026a).  The ACS continuously collects demographic, social, and economic information through questionnaires and interviews with households selected for the survey. These statistics inform public planning, policy decisions, and resource allocation (U.S. Census Bureau, 2025). The five-year estimates allow us to examine income at the census tract level, with income measured in 2024 inflation-adjusted dollars.
+
+In our original socioeconomic dataset, each observation represents a combination of a census tract and a demographic group. We calculated mean household income by dividing aggregate household income by the number of households within each demographic group.
+We then calculated household-weighted averages across seven mutually exclusive racial categories, using groups with available income estimates, to obtain tract-level estimates of mean household income. Non-finite tract-level income estimates were treated as missing values.
+
+After filtering the data for city boundaries, we merged the income estimates and HRI scores using census tract identifiers. The final dataset contains 6,882 census tracts, of which 5,469 have both an HRI score and an available estimate of mean household income.
+
+
+Our analysis combines numerical, categorical, and spatial data.
+The principal variables used in preparing and analyzing the data are summarized below.
+
+| Variable | Description | Data Type |
+|:---|:---|:---|
+| `GEOID` | Unique census tract identifier | Identifier |
+| `city` | Urban area | Categorical |
+| `race_cd` | Racial or ethnic group code | Categorical |
+| `hoshlds` | Estimated number of households | Numerical |
+| `men_ncm` | Mean household income by demographic group | Numerical |
+| `mean_inc` | Calculated tract-level mean household income | Numerical |
+| `HRI2020` | Historic Redlining Indicator | Numerical |
+| `grade` | Original HOLC classification | Ordinal categorical |
+| `geometry` | Geographical boundaries | Spatial |
+
+: Principal variables used in the analysis {#tbl-variables}
+
 
 ```{r}
-# a test code chunk
+library(tidyverse)
+library(sf)
+library(spdep)
+library(leaflet)
+library(knitr)
+
+sf_use_s2(FALSE)
+
+# Load processed data
+tracts_sf <- read_sf("data/processed/tract_HRI_cities_sf.shp") %>%
+  mutate(
+    city = case_when(
+      city %in% c("Minneapolis", "St. Paul", "Saint Paul", "St Paul") ~ "Twin Cities",
+      substr(GEOID, 1, 5) %in% c("27053", "27123") ~ "Twin Cities",
+      TRUE ~ city
+    )
+  ) %>%
+  st_transform(4326)
+
+# Calculate overall mean household income
+tract_data <- tracts_sf %>%
+  st_drop_geometry() %>%
+  filter(race_cd %in% LETTERS[1:7]) %>%
+  group_by(GEOID, city, trct_nm) %>%
+  summarise(
+    HRI2020 = first(HRI2020),
+    total_hh = sum(hoshlds, na.rm = TRUE),
+    mean_inc = sum(men_ncm * hoshlds, na.rm = TRUE) /
+      sum(hoshlds[!is.na(men_ncm)], na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    mean_inc = if_else(is.finite(mean_inc), mean_inc, NA_real_)
+  )
+
+# Reattach tract geometries
+tract_all <- tracts_sf %>%
+  select(GEOID) %>%
+  distinct(GEOID, .keep_all = TRUE) %>%
+  left_join(tract_data, by = "GEOID")
 ```
+
+The availability of our two principal measurements is summarized in @tbl-coverage.
+
+```{r}
+#| label: tbl-coverage
+#| tbl-cap: "Availability of measurements across census tracts"
+
+tibble(
+  Measurement = c(
+    "Total census tracts",
+    "HRI available",
+    "Mean household income available",
+    "Both measurements available"
+  ),
+  Tracts = c(
+    nrow(tract_data),
+    sum(!is.na(tract_data$HRI2020)),
+    sum(!is.na(tract_data$mean_inc)),
+    sum(
+      !is.na(tract_data$HRI2020) &
+        !is.na(tract_data$mean_inc)
+    )
+  )
+) %>%
+  mutate(
+    Share = scales::percent(
+      Tracts / nrow(tract_data),
+      accuracy = 0.1
+    ),
+    Tracts = scales::comma(Tracts)
+  ) %>%
+  kable(align = c("l", "r", "r"))
+```
+
+Historical classifications have more limited geographical coverage than contemporary income estimates. As such, the number of census tracts included in each analysis varies according to the measurements required.
+
+The urban areas included in our analysis are shown in @fig-coverage. We combine Minneapolis and St. Paul into a single urban area. The selected cities span several regions of the United States, allowing us to compare patterns across different geographical and economic settings.
+
+```{r}
+#| label: fig-coverage
+#| fig-cap: "Geographical coverage of the dataset"
+
+locator_sf <- tract_all %>%
+  filter(!is.na(city), !st_is_empty(geometry)) %>%
+  st_transform(5070) %>%
+  group_by(city) %>%
+  summarise(do_union = FALSE, .groups = "drop")
+
+st_geometry(locator_sf) <- st_centroid(st_geometry(locator_sf))
+
+locator_sf <- st_transform(locator_sf, 4326)
+
+leaflet(locator_sf, height = 420) %>%
+  addProviderTiles("Esri.WorldGrayCanvas") %>%
+  addCircleMarkers(
+    radius = 6,
+    color = "#FFFFFF",
+    weight = 1.5,
+    fillColor = "#0072B2",
+    fillOpacity = 1,
+    label = ~city
+  ) %>%
+  fitBounds(
+    lng1 = -125,
+    lat1 = 24,
+    lng2 = -66,
+    lat2 = 50
+  )
+```
+
+### Spatial Analysis
+
+To examine spatial relationships between census tracts, we consider tracts to be neighbors if they share an edge or a corner. This approach (queen contiguity) allows us to calculate averages by assigning equal weight to each eligible neighbor.
+
+We use global Moran's I to measure spatial association across each urban area. In our univariate analyses, positive values indicate that tracts with similar income levels or HRI scores tend to be located near one another (Anselin, 2020a). We also use local indicators of spatial association (LISA) to identify where these concentrations occur, as well as tracts whose characteristics differ from those of their neighbors (Anselin, 2020b).
+
+For example, in our univariate analysis of household income, we distinguish between four types of statistically significant local associations:
+
+- **High-High:** A relatively high-income tract with relatively high average neighboring income.
+- **Low-Low:** A relatively low-income tract with relatively low average neighboring income.
+- **High-Low:** A relatively high-income tract with relatively low average neighboring income.
+- **Low-High:** A relatively low-income tract with relatively high average neighboring income.
+
+High and low values are defined relative to the mean of the analytical sample.
+Tracts without statistically significant local associations are distinguished from those excluded from the analysis.
+
+
+Our bivariate analyses extend this approach by comparing one variable within a tract with another variable among its neighbors (Anselin, 2019). We specifically examine the relationship between the HRI score of each tract and the average income of its neighbors, and vice versa. Negative values of bivariate Moran's I indicate an inverse spatial association between these variables.
+
+For our spatial analyses, we exclude tracts with missing values for the relevant variables or without eligible neighbors. We conduct one-sided global tests for positive univariate spatial autocorrelation and two-sided permutation tests for global bivariate spatial associations. We use an initial significance threshold of 0.05 to identify local associations.
+
+## Data Insights
+
+### Historical Redlining and Contemporary Income
+
+We begin with Atlanta, the city that was the initial focus of our project.
+The original HOLC map in @fig-atlanta-holc illustrates the geographical distribution of historical neighborhood classifications.
+
+```{r}
+#| label: setup-visualizations
+#| include: false
+
+library(scales)
+library(htmltools)
+
+# Basemap
+basemap_provider <- "Esri.WorldGrayCanvas"
+
+# Sequential palettes
+income_palette <- colorRampPalette(
+  c("#eff3ff", "#c6dbef", "#9ecae1", "#6baed6",
+    "#4292c6", "#2171b5", "#084594")
+)(100)
+
+hri_palette <- colorRampPalette(
+  c("#fff5eb", "#fee6ce", "#fdd0a2", "#fdae6b",
+    "#fd8d3c", "#d94801", "#8c2d04")
+)(100)
+
+# Categorical colors
+col_blue <- "#0072B2"
+col_vermilion <- "#D55E00"
+col_green <- "#009E73"
+col_purple <- "#CC79A7"
+col_neutral <- "#BDBDBD"
+col_missing <- "#777777"
+col_locator <- "#6c757d"
+
+# Historical HOLC grade colors
+holc_colors <- c(
+  "A - Best" = col_blue,
+  "B - Still Desirable" = "#56B4E9",
+  "C - Definitely Declining" = "#F0E442",
+  "D - Hazardous" = col_vermilion,
+  "Other / ungraded" = col_missing
+)
+
+# Shared Leaflet map formatting
+build_report_map <- function(df, colors, labels, height = 500) {
+  keep <- !st_is_empty(df$geometry)
+
+  df <- df[keep, ] %>%
+    st_cast("MULTIPOLYGON", warn = FALSE)
+
+  df$fill_hex <- as.character(colors[keep])
+  labels <- labels[keep]
+
+  leaflet(df, height = height) %>%
+    addProviderTiles(basemap_provider) %>%
+    addPolygons(
+      fillColor = ~fill_hex,
+      fillOpacity = 0.82,
+      color = "#ffffff",
+      weight = 0.8,
+      opacity = 1,
+      highlightOptions = highlightOptions(
+        weight = 2.5,
+        color = "#222222",
+        fillOpacity = 0.94,
+        bringToFront = TRUE
+      ),
+      label = labels,
+      labelOptions = labelOptions(
+        style = list(
+          "padding" = "6px 10px",
+          "border-radius" = "4px"
+        ),
+        direction = "auto"
+      )
+    )
+}
+```
+
+```{r}
+#| label: fig-atlanta-holc
+#| fig-cap: "Historical HOLC classifications in Atlanta"
+
+# Load original HOLC boundaries
+holc_sf <- read_sf(
+  "Downstream_Effects_of_Redlining/data/holc_zones.geojson"
+) %>%
+  mutate(
+    grade = trimws(grade),
+    holc_grade = case_when(
+      grade == "A" ~ "A - Best",
+      grade == "B" ~ "B - Still Desirable",
+      grade == "C" ~ "C - Definitely Declining",
+      grade == "D" ~ "D - Hazardous",
+      TRUE ~ "Other / ungraded"
+    ),
+    holc_grade = factor(
+      holc_grade,
+      levels = names(holc_colors)
+    )
+  ) %>%
+  filter(!st_is_empty(geometry)) %>%
+  st_transform(4326)
+
+# Select Atlanta
+atlanta_holc <- holc_sf %>%
+  filter(city == "Atlanta", state == "GA")
+
+# Historical grade palette
+holc_pal <- colorFactor(
+  palette = unname(holc_colors),
+  levels = names(holc_colors)
+)
+
+# Historical neighborhood hover labels
+holc_labels <- sprintf(
+  "<div style='font-size: 12px; line-height: 1.4;'>
+     <b style='font-size: 13px;'>Historical area %s</b><br/>
+     <b>City:</b> %s, %s<br/>
+     <b>HOLC grade:</b> %s<br/>
+     <b>Historical classification:</b> %s
+   </div>",
+  htmlEscape(ifelse(
+    is.na(atlanta_holc$label) |
+      trimws(atlanta_holc$label) == "",
+    "(unlabeled)",
+    atlanta_holc$label
+  )),
+  htmlEscape(atlanta_holc$city),
+  htmlEscape(atlanta_holc$state),
+  htmlEscape(ifelse(
+    is.na(atlanta_holc$grade) |
+      atlanta_holc$grade == "",
+    "Ungraded",
+    atlanta_holc$grade
+  )),
+  htmlEscape(ifelse(
+    is.na(atlanta_holc$category) |
+      trimws(atlanta_holc$category) == "",
+    "Not recorded",
+    atlanta_holc$category
+  ))
+) %>%
+  lapply(HTML)
+
+# Historical HOLC map
+build_report_map(
+  atlanta_holc,
+  holc_pal(atlanta_holc$holc_grade),
+  holc_labels
+) %>%
+  addLegend(
+    position = "bottomright",
+    colors = unname(holc_colors),
+    labels = names(holc_colors),
+    title = "Historical HOLC Grade",
+    opacity = 0.88
+  )
+```
+
+We can see that the historical classifications were not evenly distributed across Atlanta. Many of the areas with A or B grades were concentrated in the northern part of the city, while C and D grades were more prevalent across central, western, and southern areas. We can examine whether this historical geographical divide corresponds with the distribution of household income today.
+
+```{r}
+#| label: setup-hover-labels
+#| include: false
+
+# Create consistent hover labels for maps
+make_hover_labels <- function(
+    df, cluster_col = NULL, cluster_label = "LISA Cluster"
+) {
+  hri_str <- ifelse(
+    is.na(df$HRI2020),
+    "N/A (No HRI score)",
+    sprintf("%.2f", df$HRI2020)
+  )
+
+  inc_str <- ifelse(
+    is.na(df$mean_inc),
+    "N/A",
+    dollar(round(df$mean_inc, 0))
+  )
+
+  hh_str <- ifelse(
+    is.na(df$total_hh),
+    "0",
+    comma(df$total_hh)
+  )
+
+  cluster_line <- if (!is.null(cluster_col)) {
+    sprintf(
+      "<br/><b>%s:</b> %s",
+      cluster_label,
+      as.character(df[[cluster_col]])
+    )
+  } else {
+    ""
+  }
+
+  sprintf(
+    "<div style='font-size: 12px; line-height: 1.4;'>
+       <b style='font-size: 13px;'>%s</b><br/>
+       <b>HRI 2020 Score:</b> %s<br/>
+       <b>Mean Income:</b> %s<br/>
+       <b>Households:</b> %s%s
+     </div>",
+    df$trct_nm, hri_str, inc_str, hh_str, cluster_line
+  ) %>%
+    lapply(HTML)
+}
+```
+
+```{r}
+#| label: setup-numeric-legends
+#| include: false
+
+# Keep missing values separate from the continuous color scale
+add_numeric_legend <- function(
+    map, pal, values, title, missing_label,
+    prefix = "", legend_values = values, bins = 4
+) {
+  valid_values <- legend_values[!is.na(legend_values)]
+
+  if (length(unique(valid_values)) > 1) {
+    map <- map %>%
+      addLegend(
+        position = "bottomright",
+        pal = pal,
+        values = valid_values,
+        title = title,
+        bins = bins,
+        labFormat = labelFormat(prefix = prefix),
+        opacity = 0.88
+      )
+  } else if (length(valid_values) > 0) {
+    map <- map %>%
+      addLegend(
+        position = "bottomright",
+        colors = pal(valid_values[1]),
+        labels = paste0(prefix, comma(valid_values[1])),
+        title = title,
+        opacity = 0.88
+      )
+  }
+
+  if (anyNA(values)) {
+    map <- map %>%
+      addLegend(
+        position = "bottomright",
+        colors = col_missing,
+        labels = missing_label,
+        opacity = 0.88
+      )
+  }
+
+  map
+}
+```
+
+To facilitate this comparison, @fig-atlanta-hri shows the distribution of historical redlining classifications using contemporary census tract boundaries.
+
+```{r}
+#| label: fig-atlanta-hri
+#| fig-cap: "Historic Redlining Indicator across census tracts in Atlanta"
+
+atlanta <- tract_all %>%
+  filter(city == "Atlanta")
+
+pal_hri <- colorNumeric(
+  palette = hri_palette,
+  domain = c(1, 4),
+  reverse = FALSE,
+  na.color = col_missing
+)
+
+atlanta_labels <- make_hover_labels(atlanta)
+
+build_report_map(
+  atlanta,
+  pal_hri(atlanta$HRI2020),
+  atlanta_labels
+) %>%
+  add_numeric_legend(
+    pal = pal_hri,
+    values = atlanta$HRI2020,
+    title = "HRI (1-4)",
+    missing_label = "No HRI score",
+    legend_values = c(1, 4),
+    bins = 1:4
+  )
+```
+
+The broad geographical pattern of the original classifications is visible when translated to the census tract boundaries. @fig-atlanta-income allows us to compare this pattern with the current distribution of household income.
+
+```{r}
+#| label: fig-atlanta-income
+#| fig-cap: "Mean household income across census tracts in Atlanta"
+
+pal_inc <- colorNumeric(
+  palette = income_palette,
+  domain = if (all(is.na(atlanta$mean_inc))) c(0, 1) else atlanta$mean_inc,
+  reverse = FALSE,
+  na.color = col_missing
+)
+
+build_report_map(
+  atlanta,
+  pal_inc(atlanta$mean_inc),
+  atlanta_labels
+) %>%
+  add_numeric_legend(
+    pal = pal_inc,
+    values = atlanta$mean_inc,
+    title = "Mean Income",
+    missing_label = "No income estimate",
+    prefix = "$"
+  )
+```
+
+When we compare the two maps, we see considerable correspondence between historical classifications and contemporary economic condiitions. Many of the census tracts with higher HRI scores in central and southern Atlanta have relatively low mean household incomes, and the reverse is generally apparent in northern Atlanta. This relationship is however not the same across the city, as some historically unfavorably classified tracts in eastern Atlanta have relatively higher contemporary incomes.
+
+To examine the strength of this association, @fig-atlanta-scatter compares HRI scores and mean household income within individual census tracts for which both measurements are available.
+
+```{r}
+#| label: fig-atlanta-scatter
+#| fig-cap: "Relationship between historical redlining and mean household income in Atlanta"
+#| fig-width: 8
+#| fig-height: 5
+
+atlanta_complete <- atlanta %>%
+  st_drop_geometry() %>%
+  filter(
+    !is.na(HRI2020),
+    !is.na(mean_inc)
+  )
+
+ggplot(atlanta_complete, aes(x = HRI2020, y = mean_inc)) +
+  geom_point(
+    color = col_blue,
+    alpha = 0.85,
+    size = 2.4
+  ) +
+  geom_smooth(
+    method = "lm",
+    se = FALSE,
+    color = "#111111",
+    linewidth = 0.9
+  ) +
+  scale_x_continuous(
+    breaks = 1:4,
+    limits = c(1, 4)
+  ) +
+  scale_y_continuous(
+    labels = label_dollar()
+  ) +
+  labs(
+    x = "Historic Redlining Indicator",
+    y = "Mean Household Income"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+#| label: atlanta-summary
+#| include: false
+
+atlanta_correlation <- cor(
+  atlanta_complete$HRI2020,
+  atlanta_complete$mean_inc
+)
+
+atlanta_model <- lm(
+  mean_inc ~ HRI2020,
+  data = atlanta_complete
+)
+
+atlanta_slope <- coef(atlanta_model)[["HRI2020"]]
+```
+
+The strength and magnitude of this association are summarized in @tbl-atlanta-association.
+
+```{r}
+#| label: tbl-atlanta-association
+#| tbl-cap: "Association between HRI and mean household income in Atlanta"
+
+tibble(
+  Statistic = c(
+    "Number of census tracts",
+    "Pearson correlation coefficient",
+    "Fitted coefficient on HRI",
+    "R-squared"
+  ),
+  Value = c(
+    comma(nrow(atlanta_complete)),
+    sprintf("%.3f", atlanta_correlation),
+    dollar(atlanta_slope, accuracy = 1),
+    sprintf("%.3f", summary(atlanta_model)$r.squared)
+  )
+) %>%
+  kable(align = c("l", "r"))
+```
+
+The Pearson correlation coefficient of -0.666 indicates a relatively strong inverse relationship between historical classifications and contemporary househild income. According to the line of best fit, a one-unit increase in the HRI is associated with approximately $65,000 lower mean household income. 
+
+The linear relationship accounts for approximately 44% of the observed variation in income across the census tracts included in this analysis. Historical classifications provide insight into contemporary income distributions, but they do not fully explain them or establish causality.
+
+Having examined this relationship within census tracts, we now consider how it extends across neighboring tracts.
+
+### Spatial Clustering and Neighborhood Associations
+
+The concentration of similar historical classifications and income levels in particular parts of Atlanta suggests that these characteristics are spatially associated. We therefore examine the extent to which census tracts with similar boundaries are located near one another, before considering the relationship between historical classifications and income in neighboring tracts.
+
+```{r}
+#| label: setup-spatial-weights
+#| include: false
+
+# Project to meters for planar contiguity and remove isolated tracts
+build_connected_weights <- function(sf_sub) {
+  sf_planar <- st_transform(sf_sub, 3857)
+  nb <- spdep::poly2nb(sf_planar, queen = TRUE)
+  has_neighbors <- spdep::card(nb) > 0
+
+  while (!all(has_neighbors)) {
+    stopifnot(sum(has_neighbors) > 5)
+
+    sf_sub <- sf_sub[has_neighbors, ]
+    sf_planar <- sf_planar[has_neighbors, ]
+    nb <- spdep::poly2nb(sf_planar, queen = TRUE)
+    has_neighbors <- spdep::card(nb) > 0
+  }
+
+  stopifnot(nrow(sf_sub) > 5)
+
+  list(
+    sf = sf_sub,
+    lw = spdep::nb2listw(nb, style = "W", zero.policy = FALSE)
+  )
+}
+```
+
+@tbl-atlanta-spatial summarizes the strength of spatial associations within and between our two principal variables.
+
+```{r}
+#| label: tbl-atlanta-spatial
+#| tbl-cap: "Global spatial associations in Atlanta"
+
+# Univariate spatial autocorrelation: income
+inc_valid <- atlanta %>%
+  filter(is.finite(mean_inc)) %>%
+  arrange(GEOID)
+
+conn <- build_connected_weights(inc_valid)
+inc_valid <- conn$sf
+lw_inc <- conn$lw
+
+moran_inc <- moran.test(
+  inc_valid$mean_inc,
+  lw_inc,
+  alternative = "greater",
+  zero.policy = FALSE
+)
+
+# Univariate spatial autocorrelation: HRI
+hri_valid <- tracts_sf %>%
+  filter(city == "Atlanta") %>%
+  distinct(GEOID, .keep_all = TRUE) %>%
+  select(GEOID, trct_nm, HRI2020) %>%
+  arrange(GEOID) %>%
+  filter(is.finite(HRI2020))
+
+conn <- build_connected_weights(hri_valid)
+hri_valid <- conn$sf
+lw_hri <- conn$lw
+
+moran_hri <- moran.test(
+  hri_valid$HRI2020,
+  lw_hri,
+  alternative = "greater",
+  zero.policy = FALSE
+)
+
+# Prepare bivariate analytical sample
+biv_data <- atlanta %>%
+  filter(is.finite(HRI2020), is.finite(mean_inc)) %>%
+  arrange(GEOID)
+
+conn <- build_connected_weights(biv_data)
+biv_data <- conn$sf
+lw_biv <- conn$lw
+
+# HRI versus neighboring income
+set.seed(123)
+
+global_bv_1 <- moran_bv(
+  x = biv_data$HRI2020,
+  y = biv_data$mean_inc,
+  listw = lw_biv,
+  nsim = 499
+)
+
+obs_I_1 <- as.numeric(global_bv_1$t0)[1]
+sim_I_1 <- as.numeric(global_bv_1$t)
+
+p_val_global_1 <- 
+  (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) /
+  (length(sim_I_1) + 1)
+
+# Income versus neighboring HRI
+set.seed(123)
+
+global_bv <- moran_bv(
+  x = biv_data$mean_inc,
+  y = biv_data$HRI2020,
+  listw = lw_biv,
+  nsim = 499
+)
+
+obs_I <- as.numeric(global_bv$t0)[1]
+sim_I <- as.numeric(global_bv$t)
+
+p_val_global <-
+  (sum(abs(sim_I) >= abs(obs_I)) + 1) /
+  (length(sim_I) + 1)
+
+# Summarize global spatial associations
+tibble(
+  Association = c(
+    "Income and neighboring income",
+    "HRI and neighboring HRI",
+    "HRI and neighboring income",
+    "Income and neighboring HRI"
+  ),
+  Tracts = c(
+    nrow(inc_valid),
+    nrow(hri_valid),
+    nrow(biv_data),
+    nrow(biv_data)
+  ),
+  `Moran's I` = sprintf(
+    "%.3f",
+    c(
+      moran_inc$estimate[1],
+      moran_hri$estimate[1],
+      obs_I_1,
+      obs_I
+    )
+  ),
+  `p-value` = format.pval(
+    c(
+      moran_inc$p.value,
+      moran_hri$p.value,
+      p_val_global_1,
+      p_val_global
+    ),
+    digits = 3,
+    eps = 0.001
+  )
+) %>%
+  kable(align = c("l", "r", "r", "r"))
+```
+
+Both household income and historical classifications have positive spatial autocorrelation in Atlanta, with global Moran's I statistics of 0.576 and 0.774, respectively. This indicates that census tracts with similar characteristics tend to be located near one another.
+
+These statistics summarize patterns across the city, whereas @fig-atlanta-income-clusters allows us to identify where concentrations of relatively high and low household incomes occur.
+
+```{r}
+#| label: fig-atlanta-income-clusters
+#| fig-cap: "Local spatial clustering of household income in Atlanta"
+
+local_m <- localmoran(
+  inc_valid$mean_inc,
+  lw_inc,
+  alternative = "two.sided",
+  zero.policy = FALSE
+)
+
+inc_scaled <- as.numeric(scale(inc_valid$mean_inc))
+lag_scaled <- as.numeric(
+  lag.listw(lw_inc, inc_scaled, zero.policy = TRUE)
+)
+
+p_vals <- as.numeric(local_m[, 5])
+thresh <- 0.05
+
+levels_inc <- c(
+  "High-High (Affluent Cluster)",
+  "Low-Low (Low-Income Cluster)",
+  "High-Low (High Outlier)",
+  "Low-High (Low Outlier)",
+  "Not Significant",
+  "Missing / excluded"
+)
+
+res_df <- inc_valid %>%
+  st_drop_geometry() %>%
+  mutate(
+    lisa_cluster = case_when(
+      !is.finite(p_vals) | p_vals < 0 | p_vals > 1 ~
+        "Missing / excluded",
+      p_vals >= thresh | inc_scaled == 0 | lag_scaled == 0 ~
+        "Not Significant",
+      inc_scaled > 0 & lag_scaled > 0 ~
+        "High-High (Affluent Cluster)",
+      inc_scaled < 0 & lag_scaled < 0 ~
+        "Low-Low (Low-Income Cluster)",
+      inc_scaled > 0 & lag_scaled < 0 ~
+        "High-Low (High Outlier)",
+      inc_scaled < 0 & lag_scaled > 0 ~
+        "Low-High (Low Outlier)",
+      TRUE ~ "Missing / excluded"
+    )
+  ) %>%
+  select(GEOID, lisa_cluster)
+
+plot_sf <- atlanta %>%
+  left_join(res_df, by = "GEOID") %>%
+  mutate(
+    lisa_cluster = factor(
+      coalesce(lisa_cluster, "Missing / excluded"),
+      levels = levels_inc
+    )
+  )
+
+pal <- colorFactor(
+  palette = c(
+    col_blue, col_vermilion, col_green,
+    col_purple, col_neutral, col_missing
+  ),
+  levels = levels_inc
+)
+
+labels <- make_hover_labels(
+  plot_sf,
+  cluster_col = "lisa_cluster",
+  cluster_label = "Income LISA"
+)
+
+build_report_map(
+  plot_sf,
+  pal(plot_sf$lisa_cluster),
+  labels
+) %>%
+  addLegend(
+    position = "bottomright",
+    colors = pal(levels_inc),
+    labels = sub(" \\(.*\\)$", "", levels_inc),
+    title = "Income LISA (p < 0.05)",
+    opacity = 0.88
+  )
+```
+
+We see that the largest concentration of relatively high-income tracts is in northern Atlanta, while smaller concentrations of low-income tracts are evident in western, central, and southern areas. There are also exceptions to these patterns.
+
+Now that we have established the spatial clustering of income, we can examine its relationship with historical classifications across neighboring tracts.
+
+The negative bivariate Moran's I statistics reported in @tbl-atlanta-spatial indicate that less favorable historical classifications tend to be associated with lower incomes in neighboring tracts, and vice versa. @fig-atlanta-bivariate illustrates the geographical distribution of these local associations.
+
+```{r}
+#| label: fig-atlanta-bivariate
+#| fig-cap: "Local spatial associations between HRI and neighboring household income in Atlanta"
+
+hri_scaled <- as.numeric(scale(biv_data$HRI2020))
+inc_scaled <- as.numeric(scale(biv_data$mean_inc))
+
+lag_inc_scaled <- as.numeric(
+  lag.listw(lw_biv, inc_scaled, zero.policy = TRUE)
+)
+
+levels_biv1 <- c(
+  "High HRI - High Income",
+  "Low HRI - Low Income",
+  "High HRI - Low Income",
+  "Low HRI - High Income",
+  "Not Significant",
+  "Missing / excluded"
+)
+
+local_bv_1 <- localmoran_bv(
+  x = biv_data$HRI2020,
+  y = biv_data$mean_inc,
+  listw = lw_biv,
+  nsim = 499,
+  alternative = "two.sided",
+  iseed = 1L,
+  no_repeat_in_row = TRUE,
+  zero.policy = FALSE
+)
+
+p_vals_1 <- as.numeric(
+  local_bv_1[, "Pr(z != E(Ibvi)) Sim"]
+)
+
+biv_res_1 <- biv_data %>%
+  st_drop_geometry() %>%
+  mutate(
+    biv_cluster_1 = case_when(
+      !is.finite(p_vals_1) | p_vals_1 < 0 | p_vals_1 > 1 ~
+        "Missing / excluded",
+      p_vals_1 >= thresh | hri_scaled == 0 | lag_inc_scaled == 0 ~
+        "Not Significant",
+      hri_scaled > 0 & lag_inc_scaled > 0 ~
+        "High HRI - High Income",
+      hri_scaled < 0 & lag_inc_scaled < 0 ~
+        "Low HRI - Low Income",
+      hri_scaled > 0 & lag_inc_scaled < 0 ~
+        "High HRI - Low Income",
+      hri_scaled < 0 & lag_inc_scaled > 0 ~
+        "Low HRI - High Income",
+      TRUE ~ "Missing / excluded"
+    )
+  ) %>%
+  select(GEOID, biv_cluster_1)
+
+plot_df_1 <- atlanta %>%
+  left_join(biv_res_1, by = "GEOID") %>%
+  mutate(
+    biv_cluster_1 = factor(
+      coalesce(biv_cluster_1, "Missing / excluded"),
+      levels = levels_biv1
+    )
+  )
+
+pal <- colorFactor(
+  palette = c(
+    col_green, col_purple, col_vermilion,
+    col_blue, col_neutral, col_missing
+  ),
+  levels = levels_biv1
+)
+
+labels <- make_hover_labels(
+  plot_df_1,
+  cluster_col = "biv_cluster_1",
+  cluster_label = "Bivariate LISA"
+)
+
+build_report_map(
+  plot_df_1,
+  pal(plot_df_1$biv_cluster_1),
+  labels
+) %>%
+  addLegend(
+    position = "bottomright",
+    colors = pal(levels_biv1),
+    labels = levels_biv1,
+    title = "Bivariate LISA (p < 0.05)",
+    opacity = 0.88
+  )
+```
+
+The inverse spatial association is especially evident in northern Atlanta, where several tracts with relatively favorable historical classifications are surrounded by higher-income tracts. Several tracts in central and south-central atlanta with less favorable classifications are surrounded by lower-income tracts. As with above, there are exceptions.
+
+These findings suggest that the association between historical redlining and contemporary income extends beyond individual census tract boundaries. It is still important to consider whether the strength of this relationship in Atlanta is representative of other cities.
+
+### Variation Across Urban Areas
+
+@fig-cross-city compares the strength and direction of both within-tract and neighborhood associations across the 15 urban areas included in our analysis.
+
+```{r}
+#| label: fig-cross-city
+#| fig-cap: "Within-tract and neighborhood associations across urban areas"
+#| fig-width: 10
+#| fig-height: 7
+
+# Calculate associations separately for each urban area
+city_results <- map_dfr(
+  sort(unique(na.omit(tract_all$city))),
+  function(city_name) {
+
+    df <- tract_all %>%
+      filter(
+        city == city_name,
+        is.finite(HRI2020),
+        is.finite(mean_inc)
+      ) %>%
+      arrange(GEOID)
+
+    # Within-tract association
+    correlation <- cor(df$HRI2020, df$mean_inc)
+
+    # Bivariate spatial association
+    conn <- build_connected_weights(df)
+    biv_data <- conn$sf
+    lw_biv <- conn$lw
+
+    set.seed(123)
+
+    global_bv_1 <- moran_bv(
+      x = biv_data$HRI2020,
+      y = biv_data$mean_inc,
+      listw = lw_biv,
+      nsim = 499
+    )
+
+    obs_I_1 <- as.numeric(global_bv_1$t0)[1]
+    sim_I_1 <- as.numeric(global_bv_1$t)
+
+    p_val_global_1 <-
+      (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) /
+      (length(sim_I_1) + 1)
+
+    tibble(
+      city = city_name,
+      n_complete = nrow(df),
+      n_spatial = nrow(biv_data),
+      correlation = correlation,
+      moran_bv = obs_I_1,
+      p_value = p_val_global_1
+    )
+  }
+)
+
+# Arrange urban areas by bivariate spatial association
+city_results <- city_results %>%
+  arrange(desc(moran_bv))
+
+city_comparison <- city_results %>%
+  mutate(city = factor(city, levels = city_results$city)) %>%
+  pivot_longer(
+    cols = c(correlation, moran_bv),
+    names_to = "measure",
+    values_to = "association"
+  ) %>%
+  mutate(
+    measure = factor(
+      measure,
+      levels = c("correlation", "moran_bv"),
+      labels = c(
+        "Within-tract correlation",
+        "HRI and neighboring income"
+      )
+    )
+  )
+
+# Compare associations across urban areas
+ggplot(
+  city_comparison,
+  aes(x = association, y = city)
+) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = "#666666",
+    linewidth = 0.6
+  ) +
+  geom_point(
+    color = col_blue,
+    size = 3
+  ) +
+  facet_wrap(~measure, nrow = 1) +
+  labs(
+    x = "Measure of association",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold")
+  )
+```
+
+The inverse relationship between classifications and income is not unique to Atlanta, as 14 of the 15 urban areas have negative within-tract correlations. However, the strength of the associations varies considerably. Atlanta, San Diego, and the Twin Cities have especially strong negative associations.
+
+The neighborhood associations have similar variations. Atlanta has the strongest negative bivariate spatial association, but several urban areas have associations close to zero. Chicago is an interesting case as it has very weak associations on both measures.
+
+To examine whether these citywide statistics conceal more localized patterns, @fig-chicago-bivariate presents the geographical distribution of bivariate local associations in Chicago.
+
+```{r}
+#| label: fig-chicago-bivariate
+#| fig-cap: "Local spatial associations between HRI and neighboring household income in Chicago"
+
+chicago <- tract_all %>%
+  filter(city == "Chicago")
+
+chicago_biv <- chicago %>%
+  filter(is.finite(HRI2020), is.finite(mean_inc)) %>%
+  arrange(GEOID)
+
+conn <- build_connected_weights(chicago_biv)
+chicago_biv <- conn$sf
+lw_chicago <- conn$lw
+
+hri_scaled <- as.numeric(scale(chicago_biv$HRI2020))
+inc_scaled <- as.numeric(scale(chicago_biv$mean_inc))
+
+lag_inc_scaled <- as.numeric(
+  lag.listw(lw_chicago, inc_scaled, zero.policy = TRUE)
+)
+
+local_bv_chicago <- localmoran_bv(
+  x = chicago_biv$HRI2020,
+  y = chicago_biv$mean_inc,
+  listw = lw_chicago,
+  nsim = 499,
+  alternative = "two.sided",
+  iseed = 1L,
+  no_repeat_in_row = TRUE,
+  zero.policy = FALSE
+)
+
+p_vals_chicago <- as.numeric(
+  local_bv_chicago[, "Pr(z != E(Ibvi)) Sim"]
+)
+
+chicago_res <- chicago_biv %>%
+  st_drop_geometry() %>%
+  mutate(
+    biv_cluster_1 = case_when(
+      !is.finite(p_vals_chicago) |
+        p_vals_chicago < 0 | p_vals_chicago > 1 ~
+        "Missing / excluded",
+      p_vals_chicago >= thresh |
+        hri_scaled == 0 | lag_inc_scaled == 0 ~
+        "Not Significant",
+      hri_scaled > 0 & lag_inc_scaled > 0 ~
+        "High HRI - High Income",
+      hri_scaled < 0 & lag_inc_scaled < 0 ~
+        "Low HRI - Low Income",
+      hri_scaled > 0 & lag_inc_scaled < 0 ~
+        "High HRI - Low Income",
+      hri_scaled < 0 & lag_inc_scaled > 0 ~
+        "Low HRI - High Income",
+      TRUE ~ "Missing / excluded"
+    )
+  ) %>%
+  select(GEOID, biv_cluster_1)
+
+chicago_plot <- chicago %>%
+  left_join(chicago_res, by = "GEOID") %>%
+  mutate(
+    biv_cluster_1 = factor(
+      coalesce(biv_cluster_1, "Missing / excluded"),
+      levels = levels_biv1
+    )
+  )
+
+pal <- colorFactor(
+  palette = c(
+    col_green, col_purple, col_vermilion,
+    col_blue, col_neutral, col_missing
+  ),
+  levels = levels_biv1
+)
+
+labels <- make_hover_labels(
+  chicago_plot,
+  cluster_col = "biv_cluster_1",
+  cluster_label = "Bivariate LISA"
+)
+
+build_report_map(
+  chicago_plot,
+  pal(chicago_plot$biv_cluster_1),
+  labels
+) %>%
+  addLegend(
+    position = "bottomright",
+    colors = pal(levels_biv1),
+    labels = levels_biv1,
+    title = "Bivariate LISA (p < 0.05)",
+    opacity = 0.88
+  )
+```
+
+Unlike Atlanta, Chicago has substantial concentrations of both positive and negative local spatial associations. In parts of the north side, unfavorable historical classifications are associated with higher neighboring incomes, while the opposite pattern is evident in parts of western and southern Chicago. These patterns coexist with areas exhibiting the inverse relationship observed in Atlanta.
+
+Although Chicago's global bivariate Moran's I of 0.037 indicates a very weak positive spatial association, the statistics conceals considerable geographical variation. As such, the relationship between the historical classifications and contemporary economic conditions varies not only between urban areas, but also within them.
+
+## Conclusions/Big Picture
+
+Overall, our project demonstrates that historical redlining classifications remain associated with the geographical distribution of contemporary household income across many American cities. The strength of this relationship does vary, but we see that less favorable historical classifications generally correspond with lower contemporary household incomes.
+
+Our exploration of Atlanta indicates that this association extends across neighboring census tracts. However, our comparison after considering Chicago indicates that citywide measures can conceal considerable variation in the direction and strength of local associations.
+
+Taken together, the findings highlight the importance of considering both historical and geographical context when examining urban inequality. Although the historical classifications cannot explain economic disparities on their own, our interactive application allows users to explore these relationships across different cities.
+
+## Limitations and Future Work
+
+The geographical coverage of the historical data limits the extent to which our findings can be generalized to entire urban areas. Mean household income also does not capture the distribution of income within census tracts, and the analysis does not correct for sampling uncertainties in the ACS data. Future research could examine the sensitivity of the findings to geographical coverage, incorporate variables dealing with income inequality, and investigate differences across demographic groups in greater depth.
+
+The analysis also cannot provide causal identification for the relationship between historical redlining and contemporary income. Some of these disparities may have existed before the HOLC classifications, while subsequent demographic changes or urban development could have influenced the income distributions. Incorporating historical socioeconomic data and examining changes over time could help distinguish between explanations.
+
+Finally, our spatial analyses are sensitive to the geographical units and definition of neighbors we chose. Our local significance tests are also exploratory and narrow in nature. Future research could also assess the robustness of our findings using alternative geographical units, distance-based spatial weights, and/or adjustments for multiple testing.
+
+
+## Works Cited
+
+Aaronson, D., Hartley, D., & Mazumder, B. (2021). The effects of the 1930s HOLC "redlining" maps. *American Economic Journal: Economic Policy, 13*(4), 355–392. https://doi.org/10.1257/pol.20190414
+
+Anselin, L. (2019, March 6). *Global spatial autocorrelation (2): Bivariate, differential and EB rate Moran scatter plot*. GeoDa Workbook. https://geodacenter.github.io/workbook/5b_global_adv/lab5b.html
+
+Anselin, L. (2020a, October 9). *Global spatial autocorrelation (1): Visualizing spatial autocorrelation*. GeoDa Workbook. https://geodacenter.github.io/workbook/5a_global_auto/lab5a.html
+
+Anselin, L. (2020b, October 12). *Local spatial autocorrelation (1): LISA and local Moran*. GeoDa Workbook. https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html
+
+Federal Reserve History. (2023, June 2). *Redlining*. https://www.federalreservehistory.org/essays/redlining
+
+Meier, H. C. S., & Mitchell, B. C. (2023). *Historic Redlining Indicator for 2000, 2010, and 2020 US census tracts* (Version 3) [Data set]. Inter-university Consortium for Political and Social Research. https://doi.org/10.3886/E141121V3
+
+Nelson, R. K. (n.d.). *Introduction*. Mapping Inequality. https://dsl.richmond.edu/panorama/redlining/introduction
+
+Nelson, R. K., Winling, L., et al. (2023). *Mapping Inequality: Redlining in New Deal America*. Digital Scholarship Lab. https://dsl.richmond.edu/panorama/redlining
+
+U.S. Census Bureau. (2025, September 29). *American Community Survey information guide*. https://www.census.gov/programs-surveys/acs/about/information-guide.html
+
+U.S. Census Bureau. (2026a). *2020–2024 American Community Survey 5-year estimates: Detailed tables* [Data set]. https://api.census.gov/data/2024/acs/acs5.html
+
+U.S. Census Bureau. (2026b, October 20). *Geography program glossary*. https://www.census.gov/programs-surveys/geography/about/glossary.html
 
