@@ -7,6 +7,10 @@ Our final presentation summarizes the principal findings of our analysis of hist
 
 ## Recorded Presentation
 
+{{< video presentation/final-presentation.mp4 >}}
+
+[Download the recorded presentation (MP4)](presentation/final-presentation.mp4)
+
 ## Presentation Slides
 
 <iframe
