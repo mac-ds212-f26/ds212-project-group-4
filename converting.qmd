@@ -1,0 +1,503 @@
+---
+title: "converting_geomitery"
+format: html
+---
+
+```{r}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(patchwork)
+library(spdep)
+```
+
+
+
+## Loading in both data scources
+
+```{r}
+# 1. Read shapefile and GeoJSON
+tracts <- st_read("../data/processed/tract_HRI_twincities_sf.shp") |> st_make_valid()
+holc   <- st_read("../data/raw/mappinginequality (1).json") |> st_make_valid()
+
+target_cities <- c(
+  "Atlanta",
+  "St. Paul",
+  "Saint Paul",
+  "Minneapolis",
+  "Detroit",
+  "St. Louis",
+  "New Orleans",
+  "Pittsburgh"
+)
+
+holc_filtered <- holc |>
+  filter(city %in% target_cities) |>
+  # Keep St. Louis restricted to MO if state is present
+  filter(!(city == "St. Louis" & !is.na(state) & state != "MO")) |>
+  mutate(
+    city_original = city,
+    city_combined = if_else(
+      city %in% c("Minneapolis", "Saint Paul", "St. Paul"),
+      "Minneapolis-Saint Paul",
+      city
+    )
+  )
+
+# Verify counts by combined city label, original city name, state, and HOLC grade
+holc_filtered |>
+  st_drop_geometry() |>
+  count(city_combined, city_original, state, grade, sort = TRUE)
+
+# 2. Match CRS (transform tracts to HOLC CRS first, or project both to equal-area)
+tracts <- st_transform(tracts, st_crs(holc))
+
+
+#create an equal-area version for accurate area weighting (EPSG:5070 = NAD83 / Conus Albers)
+tracts_eq <- st_transform(tracts, 5070)
+holc_eq   <- st_transform(holc_filtered, 5070)
+```
+## Converting the geometry of tract for numeric variables using extensive = false
+
+```{r}
+
+names(tracts)
+names(holc)
+
+
+# Example A: Area-weighted interpolation for an HRI index/rate (extensive = FALSE)
+# Replace 'hri_score' with your numeric variable name(s)
+holc_hri_rate <- st_interpolate_aw(
+  x = tracts_eq[c("HRI2020", "mdn_ncm", "men_ncm")],
+  to = holc_eq,
+  extensive = FALSE
+)
+
+# Attach the interpolated values back to the original HOLC attributes/geometry
+holc_converted <- bind_cols(
+  st_drop_geometry(holc),
+  hri_score = holc_hri_rate$hri_score
+) |>
+  st_sf(geometry = st_geometry(holc))
+```
+
+
+## Creating a custom intercetion to use for weighted averages/ mixed variables 
+
+```{r}
+# Compute exact overlap pieces and their areas
+intersections <- st_intersection(
+  mutate(tracts_eq, tract_area = as.numeric(st_area(geometry))),
+  mutate(holc_eq,   holc_area  = as.numeric(st_area(geometry)))
+) |>
+  mutate(
+    piece_area = as.numeric(st_area(geometry)),
+    area_share_of_tract = piece_area / tract_area,
+    area_share_of_holc  = piece_area / holc_area
+  )
+
+# Aggregate to each HOLC feature (using area_id as unique polygon key)
+cols_num <- c("HRI2020", "mdn_ncm", "men_ncm")
+
+intersections_clean <- intersections |>
+  mutate(
+    across(
+      all_of(cols_num),
+      ~ suppressWarnings(as.numeric(gsub(",", "", trimws(as.character(.x)))))
+    )
+  )
+
+holc_summary <- intersections_clean |>
+  st_drop_geometry() |>
+  group_by(area_id) |>
+  summarise(
+    hri2020_area_wt = sum(HRI2020 * piece_area, na.rm = TRUE) / sum(piece_area[!is.na(HRI2020)], na.rm = TRUE),
+    mdn_ncm_area_wt = sum(mdn_ncm * piece_area, na.rm = TRUE) / sum(piece_area[!is.na(mdn_ncm)], na.rm = TRUE),
+    men_ncm_area_wt = sum(men_ncm * piece_area, na.rm = TRUE) / sum(piece_area[!is.na(men_ncm)], na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Join back to the target HOLC geometry
+holc_final <- holc |>
+  left_join(holc_summary, by = "area_id")
+```
+
+
+## Writting in the new data
+
+```{r}
+# Save as GeoJSON
+#st_write(holc_final, "holc_with_tract_HRI.geojson", delete_dsn = TRUE)
+```
+
+
+## Testing the maps with the new data
+
+###1. Single-Variable Choropleth Map (Atlanta, Using New HOLC Dataset)
+
+```{r}
+# Filter to Atlanta polygons from your newly created HOLC dataset
+# Replace 'men_ncm_area_wt' with 'men_ncm' if that is your column name
+
+atlanta_holc <- holc_final %>%
+  filter(city == "Atlanta") %>%
+  mutate(
+    mean_inc = as.numeric(men_ncm_area_wt),
+    mean_inc = ifelse(is.nan(mean_inc), NA, mean_inc)
+  )
+
+ggplot(data = atlanta_holc) +
+  geom_sf(aes(fill = mean_inc), color = "white", linewidth = 0.15) +
+  scale_fill_viridis_c(
+    option = "magma",
+    direction = -1,
+    labels = dollar_format(),
+    na.value = "grey85",
+    name = "Mean Income"
+  ) +
+  labs(
+    title = "Mean Income Across HOLC Zones",
+    subtitle = "Atlanta, GA — Interpolated from Tract HRI Data to HOLC Polygons",
+    caption = "Source: mappinginequality.json + tract_HRI_sf | Grey polygons indicate NA/missing values"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 14, margin = margin(b = 4)),
+    plot.subtitle = element_text(size = 10, color = "grey30", margin = margin(b = 10)),
+    legend.position = "right"
+  )
+
+#ggsave("../figures/MI_HRItract_geo.png")
+```
+
+### 2. Side-by-Side Maps: Redlining (HRI 2020) & Mean Income
+
+```{r}
+atlanta_holc <- holc_final %>%
+  filter(city == "Atlanta") %>%
+  mutate(
+    HRI2020  = as.numeric(hri2020_area_wt),
+    mean_inc = as.numeric(men_ncm_area_wt),
+    mean_inc = ifelse(is.nan(mean_inc), NA, mean_inc)
+  )
+
+# Map A: Historical Redlining Index (HRI 2020)
+p_hri <- ggplot(atlanta_holc) +
+  geom_sf(aes(fill = HRI2020), color = "white", linewidth = 0.15) +
+  scale_fill_viridis_c(
+    option = "plasma",
+    direction = -1,
+    na.value = "grey85",
+    name = "HRI (1–4)"
+  ) +
+  labs(
+    title = "Historical Redlining (HRI 2020)",
+    subtitle = "Area-weighted HOLC polygon score"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 12),
+    plot.subtitle = element_text(size = 9, color = "grey30")
+  )
+
+# Map B: Mean Income
+p_inc <- ggplot(atlanta_holc) +
+  geom_sf(aes(fill = mean_inc), color = "white", linewidth = 0.15) +
+  scale_fill_viridis_c(
+    option = "viridis",
+    labels = dollar_format(scale = 1e-3, suffix = "k"),
+    na.value = "grey85",
+    name = "Mean Income"
+  ) +
+  labs(
+    title = "Mean Income",
+    subtitle = "Area-weighted HOLC polygon value ($)"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 12),
+    plot.subtitle = element_text(size = 9, color = "grey30")
+  )
+
+# Combine maps side-by-side
+(p_hri | p_inc) +
+  plot_annotation(
+    title = "Redlining Legacy & Income Across HOLC Zones in Atlanta, GA",
+    caption = "Source: mappinginequality.json + tract_HRI_sf | Grey polygons indicate NA/missing values"
+  )
+
+#ggsave("../figures/MI_HRI_COMP_HRItract_geo.png")
+```
+
+
+### 3. Global Moran's I & Correlation on HOLC Polygons
+
+```{r}
+# --- A. Global Moran's I for Mean Income ---
+inc_valid <- atlanta_holc %>% filter(!is.na(mean_inc))
+
+nb_inc <- poly2nb(inc_valid, queen = TRUE)
+lw_inc <- nb2listw(nb_inc, style = "W", zero.policy = TRUE)
+
+moran_inc <- moran.test(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
+print(moran_inc)
+
+moran_inc_mc <- moran.mc(inc_valid$mean_inc, lw_inc, nsim = 999, zero.policy = TRUE)
+print(moran_inc_mc)
+
+# --- B. Global Moran's I for HRI2020 ---
+hri_valid <- atlanta_holc %>% filter(!is.na(HRI2020))
+
+nb_hri <- poly2nb(hri_valid, queen = TRUE)
+lw_hri <- nb2listw(nb_hri, style = "W", zero.policy = TRUE)
+
+moran_hri <- moran.test(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
+print(moran_hri)
+
+# --- C. Bivariate Correlation Between HRI2020 and Mean Income ---
+both_valid <- atlanta_holc %>% filter(!is.na(HRI2020), !is.na(mean_inc))
+cor.test(both_valid$HRI2020, both_valid$mean_inc, method = "spearman")
+```
+
+
+### 4. Local Moran's I (LISA) Cluster Map for HOLC Zones
+
+```{r}
+# Calculate Local Moran's I for Mean Income
+local_m <- localmoran(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
+
+# Classify HOLC polygons into LISA quadrants (significant at p < 0.05)
+inc_scaled <- scale(inc_valid$mean_inc)[, 1]
+lag_scaled <- lag.listw(lw_inc, inc_scaled, zero.policy = TRUE)
+p_vals     <- local_m[, "Pr(z != E(Ii))"]
+
+inc_valid <- inc_valid %>%
+  mutate(
+    lisa_cluster = case_when(
+      p_vals >= 0.05                  ~ "Not Significant",
+      inc_scaled > 0 & lag_scaled > 0 ~ "High-High (Affluent Cluster)",
+      inc_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low-Income Cluster)",
+      inc_scaled > 0 & lag_scaled < 0 ~ "High-Low (High Outlier)",
+      inc_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)"
+    )
+  )
+
+# Plot LISA Cluster Map
+ggplot(inc_valid) +
+  geom_sf(aes(fill = lisa_cluster), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High-High (Affluent Cluster)" = "#2b5c8f",
+      "Low-Low (Low-Income Cluster)" = "#d95f02",
+      "High-Low (High Outlier)"      = "#a6bddb",
+      "Low-High (Low Outlier)"       = "#fdb863",
+      "Not Significant"              = "grey90"
+    ),
+    name = "LISA Cluster (p < 0.05)"
+  ) +
+  labs(
+    title = "Local Moran's I (LISA) Clusters — Atlanta HOLC Zones",
+    subtitle = "Statistically significant spatial clustering of mapped income"
+  ) +
+  theme_void()
+
+#ggsave("../figures/MOR_MI_HOLCtract_geo.png")
+```
+
+
+```{r}
+# --- B. Global Moran's I for HRI2020 ---
+hri_valid <- atlanta_holc %>% filter(!is.na(HRI2020))
+
+nb_hri <- poly2nb(hri_valid, queen = TRUE)
+lw_hri <- nb2listw(nb_hri, style = "W", zero.policy = TRUE)
+
+moran_hri <- moran.test(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
+print(moran_hri)
+
+# Calculate Local Moran's I for HRI
+local_m <- localmoran(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
+
+# Classify HOLC polygons into LISA quadrants (significant at p < 0.05)
+hri_scaled <- scale(hri_valid$HRI2020)[, 1]
+lag_scaled <- lag.listw(lw_hri, hri_scaled, zero.policy = TRUE)
+p_vals     <- local_m[, "Pr(z != E(Ii))"]
+
+hri_valid <- hri_valid %>%
+  mutate(
+    lisa_cluster = case_when(
+      p_vals >= 0.05                  ~ "Not Significant",
+      hri_scaled > 0 & lag_scaled > 0 ~ "High-High (Affluent Cluster)",
+      hri_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low-Income Cluster)",
+      hri_scaled > 0 & lag_scaled < 0 ~ "High-Low (High Outlier)",
+      hri_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)"
+    )
+  )
+
+# Plot LISA Cluster Map
+ggplot(hri_valid) +
+  geom_sf(aes(fill = lisa_cluster), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High-High (Affluent Cluster)" = "#2b5c8f",
+      "Low-Low (Low-Income Cluster)" = "#d95f02",
+      "High-Low (High Outlier)"      = "#a6bddb",
+      "Low-High (Low Outlier)"       = "#fdb863",
+      "Not Significant"              = "grey90"
+    ),
+    name = "LISA Cluster (p < 0.05)"
+  ) +
+  labs(
+    title = "Local Moran's I (LISA) Clusters — Atlanta HOLC Zones",
+    subtitle = "Statistically significant spatial clustering of mapped income"
+  ) +
+  theme_void()
+
+#ggsave("../figures/MOR_HRI_HOLCtract_geo.png")
+```
+
+
+```{r}
+biv_data <- inc_valid %>%
+  filter(!is.na(HRI2020), !is.na(mean_inc))
+
+
+nb_biv <- poly2nb(biv_data, queen = TRUE)
+lw_biv <- nb2listw(nb_biv, style = "W", zero.policy = TRUE)
+
+# 1. Calculate Bivariate Local Moran's I (HRI2020 vs. lagged mean_inc)
+set.seed(123) # For reproducible permutation p-values
+local_bv <- localmoran_bv(
+  x           = biv_data$HRI2020,
+  y           = biv_data$mean_inc,
+  listw       = lw_biv,
+  nsim        = 999,
+  zero.policy = TRUE
+)
+
+# 2. Standardize both variables and compute the spatial lag of mean_inc
+hri_scaled     <- as.numeric(scale(biv_data$HRI2020))
+inc_scaled     <- as.numeric(scale(biv_data$mean_inc))
+lag_inc_scaled <- lag.listw(lw_biv, inc_scaled, zero.policy = TRUE)
+
+# Extract pseudo p-values from permutation test
+p_vals <- local_bv[, "Pr(folded) Sim"]
+
+# 3. Classify HOLC polygons into Bivariate LISA quadrants (significant at p < 0.05)
+biv_data <- biv_data %>%
+  mutate(
+    biv_cluster = case_when(
+      p_vals >= 0.05                      ~ "Not Significant",
+      hri_scaled > 0 & lag_inc_scaled > 0 ~ "High HRI - High Income",
+      hri_scaled < 0 & lag_inc_scaled < 0 ~ "Low HRI - Low Income",
+      hri_scaled > 0 & lag_inc_scaled < 0 ~ "High HRI - Low Income",
+      hri_scaled < 0 & lag_inc_scaled > 0 ~ "Low HRI - High Income"
+    )
+  )
+
+# 4. Plot Bivariate LISA Cluster Map
+ggplot(biv_data) +
+  geom_sf(aes(fill = biv_cluster), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High HRI - High Income" = "#a6bddb", # Spatial outlier (high redlining surrounded by high income)
+      "Low HRI - Low Income"   = "#fdb863", # Spatial outlier (low redlining surrounded by low income)
+      "High HRI - Low Income"  = "#d95f02", # Expected legacy effect (high redlining surrounded by low income)
+      "Low HRI - High Income"  = "#2b5c8f", # Expected legacy effect (low redlining surrounded by high income)
+      "Not Significant"        = "grey90"
+    ),
+    name = "Bivariate LISA (p < 0.05)"
+  ) +
+  labs(
+    title = "Bivariate Local Moran's I — Atlanta HOLC Zones",
+    subtitle = "Historic Redlining Indicator (HRI 2020) vs. Neighboring Mean Income"
+  ) +
+  theme_void()
+ggsave("../figures/MOR_BIV_HRI_MI_tract_geo.png")
+
+#Switching the starting var and the lag
+
+# 1. Filter to complete cases for BOTH variables
+biv_data <- inc_valid %>%
+  filter(!is.na(HRI2020), !is.na(mean_inc))
+
+# 2. Rebuild neighbor list and spatial weights from biv_data so dimensions match
+# Queen contiguity (queen = TRUE); set queen = FALSE if you originally used Rook contiguity
+nb_biv <- poly2nb(biv_data, queen = TRUE)
+lw_biv <- nb2listw(nb_biv, style = "W", zero.policy = TRUE)
+
+# 3. Run Global Bivariate Moran's I (Income focal, HRI lagged)set.seed(123)
+global_bv <- moran_bv(
+  x           = biv_data$mean_inc,
+  y           = biv_data$HRI2020,
+  listw       = lw_biv,
+  nsim        = 999
+)
+
+obs_I <- global_bv$t0
+sim_I <- global_bv$t
+p_val_global <- (sum(abs(sim_I) >= abs(obs_I)) + 1) / (length(sim_I) + 1)
+
+cat(sprintf(
+  "Global Bivariate Moran's I: %.4f (p = %.4f)\n",
+  obs_I, p_val_global
+))
+
+# 4. Run Local Bivariate Moran's I (Income focal, HRI lagged)
+set.seed(123)
+local_bv <- localmoran_bv(
+  x           = biv_data$mean_inc,
+  y           = biv_data$HRI2020,
+  listw       = lw_biv,
+  nsim        = 999,
+  zero.policy = TRUE
+)
+
+# 5. Standardize both variables and compute spatial lag of HRI2020
+inc_scaled     <- as.numeric(scale(biv_data$mean_inc))
+hri_scaled     <- as.numeric(scale(biv_data$HRI2020))
+lag_hri_scaled <- lag.listw(lw_biv, hri_scaled, zero.policy = TRUE)
+p_vals         <- local_bv[, "Pr(folded) Sim"]
+
+# 6. Classify into Bivariate LISA quadrants (significant at p < 0.05)
+biv_data <- biv_data %>%
+  mutate(
+    biv_cluster = case_when(
+      p_vals >= 0.05                      ~ "Not Significant",
+      inc_scaled > 0 & lag_hri_scaled > 0 ~ "High Income - High HRI",
+      inc_scaled < 0 & lag_hri_scaled < 0 ~ "Low Income - Low HRI",
+      inc_scaled > 0 & lag_hri_scaled < 0 ~ "High Income - Low HRI",
+      inc_scaled < 0 & lag_hri_scaled > 0 ~ "Low Income - High HRI"
+    )
+  )
+
+# 7. Plot Bivariate LISA Cluster Map
+ggplot(biv_data) +
+  geom_sf(aes(fill = biv_cluster), color = "white", linewidth = 0.15) +
+  scale_fill_manual(
+    values = c(
+      "High Income - High HRI" = "#fdb863",
+      "Low Income - Low HRI"   = "#a6bddb",
+      "High Income - Low HRI"  = "#2b5c8f",
+      "Low Income - High HRI"  = "#d95f02",
+      "Not Significant"        = "grey90"
+    ),
+    name = "Bivariate LISA (p < 0.05)"
+  ) +
+  labs(
+    title    = "Bivariate Local Moran's I — Atlanta HOLC Zones",
+    subtitle = sprintf(
+      "Mean Income vs. Neighboring HRI 2020 | Global I = %.3f (p = %.3f)",
+      obs_I, p_val_global
+    )
+  ) +
+  theme_void()
+
+ggsave("../figures/MOR_BIV_MI_HRI_tract_geo.png")
+```
+
+
+
+
+
