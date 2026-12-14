@@ -40,6 +40,98 @@ An important consideration when studying redlining is separating its consequence
 
 ## Data
 
+### Key Terms
+
+- **HOLC (Home Owners' Loan Corporation):** A federal agency that produced historical neighborhood classifications.
+
+- **HRI (Historic Redlining Indicator):** A numerical measure ranging from 1 to 4, with higher values indicating less favorable historical neighborhood assessments.
+
+- **ACS (American Community Survey):** A survey conducted by the U.S. Census Bureau that provides contemporary demographic and economic information.
+
+- **Census Tract:** A small geographic area used for collecting and analyzing population statistics.
+
+- **Spatial Autocorrelation:** The extent to which geographically neighboring areas have similar or related characteristics.
+
+- **Moran's I:** A statistic measuring the overall spatial association between observations.
+
+- **LISA (Local Indicators of Spatial Association):** A statistical method used to identify local spatial clusters and outliers.
+
+- **Spatial Lag:** The weighted average of a variable across neighboring census tracts.
+
+### Spatial Analysis
+
+We use univariate and bivariate LISA to identify different geographical relationships. Univariate LISA examines spatial relationships within a single variable, while bivariate LISA examines spatial relationships between two different variables.
+
+For example, when examining household income through univariate LISA, census tracts can be classified into four types of spatial patterns:
+
+- **High-High:** A high-income tract surrounded by high-income neighbors.
+
+- **Low-Low:** A low-income tract surrounded by low-income neighbors.
+
+- **High-Low:** A high-income tract surrounded by low-income neighbors.
+
+- **Low-High:** A low-income tract surrounded by high-income neighbors.
+
+High and low values are determined relative to the mean of the selected analytical sample.
+
+In our bivariate LISA analysis, we examine the spatial relationship between historical redlining scores and contemporary household income in neighboring census tracts. This allows us to investigate whether historical neighborhood classifications are associated with contemporary economic conditions across surrounding communities.
+
+
+
+## Data
+
+Our project combines historical geographical data with contemporary socioeconomic data to examine the relationship between historical redlining classifications and present-day household income disparities.
+
+### Data Collection
+
+| Category | Historical Data | Contemporary Data |
+|:---|:---|:---|
+| What was collected | HOLC grades and historical neighborhood boundaries | Household income, household counts, demographic groups, and census tract information |
+| When | 1930s–early 1940s | 2020–2024 ACS five-year estimates |
+| Who collected it | Home Owners' Loan Corporation (HOLC) | U.S. Census Bureau |
+| Why | To assess perceived residential lending and investment risks | To understand demographic, social, and economic conditions |
+| How | Historical neighborhood surveys and residential security assessments | Household surveys and statistical estimation |
+
+### Data Understanding
+
+Our final dataset contains 6,882 census tracts across 15 U.S. urban areas, of which 5,469 have both an HRI score and an available estimate of mean household income.
+
+The primary unit of observation in our spatial analysis is an individual census tract. In the original socioeconomic dataset, each observation represents a combination of a census tract and a demographic group.
+
+Our datasets include numerical, categorical, and geographical measurements. The following table summarizes the main variables:
+
+| Variable | Description | Data Type |
+|:---|:---|:---|
+| `GEOID` | Unique census tract identifier | Identifier |
+| `city` | Urban area | Categorical |
+| `race_cd` | Demographic group code | Categorical |
+| `hoshlds` | Estimated number of households | Numerical |
+| `men_ncm` | Mean household income | Numerical |
+| `mdn_ncm` | Median household income | Numerical |
+| `HRI2020` | Historic Redlining Indicator | Numerical |
+| `grade` | Original HOLC classification | Ordinal categorical |
+| `geometry` | Geographical boundaries | Spatial |
+
+### Data Cleaning and Preparation
+
+Before conducting our spatial analysis, we performed several data cleaning and preparation procedures:
+
+- Standardized city names and combined Minneapolis and St. Paul into the Twin Cities.
+- Organized household income and household counts by census tract and demographic group.
+- Calculated household-weighted mean income across available racial categories.
+- Merged household income estimates and HRI scores using census tract identifiers.
+- Identified missing household income estimates and HRI scores.
+- Transformed geographical data into appropriate coordinate reference systems.
+- Constructed spatial weights based on neighboring census tracts.
+- Excluded isolated census tracts and observations with missing required measurements from relevant spatial analyses.
+
+These procedures allowed us to compare historical redlining classifications with contemporary socioeconomic conditions and examine spatial relationships across urban areas.
+
+Our project combines historical geographical data with contemporary socioeconomic data to examine the relationship between historical redlining classifications and present-day household income disparities.
+
+
+
+
 ### Data Sources and Preparation
 
 Our analysis draws upon three datasets. We obtained digitized versions of the original HOLC maps and their accompanying neighborhood descriptions from the Mapping Inequality project (Nelson et al., 2023). The original records were produced between 1935 and 1940, drawing upon surveys of neighborhood characteristics and assessments by local real estate professionals to evaluate perceived mortgage lending risk (Aaronson et al., 2021).
@@ -51,6 +143,7 @@ Our household income data come from the U.S. Census Bureau's American Community 
 We reorganized the income and household count estimates by census tract and demographic group. We calculated mean household income by dividing aggregate household income by the number of households within each demographic group. We then calculated household averages across racial categories to obtain overall estimates of mean household income.
 
 After filtering the data for city boundaries, we merged the income estimates and HRI scores using census tract identifiers. The final dataset contains 6,882 census tracts, of which 5,469 have both an HRI score and an available estimate of mean household income.
+
 
 ```{r}
 library(tidyverse)
@@ -94,7 +187,40 @@ tract_all <- tracts_sf %>%
   distinct(GEOID, .keep_all = TRUE) %>%
   left_join(tract_data, by = "GEOID")
 ```
+## Data Insights
 
+### Insight 1: Historical Redling is associated with contemporary income inequality
+
+Our analysis suggests that neighborhoods with less favorable historical redlining assessments tend to be associated with lower contemporary household incomes. On the other hand, neighborhoods with more favorable historical classifications often have higher household incomes.
+
+The findings suggest that historical housing discrimination may have contributed to persistent geographical economic disparities.
+
+
+### Insight 2: Income inequality is spatially clustered
+
+Our univariate LISA analysis demonstrates that income inequality is not randomly distributed across urban areas. Instead, neighborhoods with similar economic conditions tend to cluster geographically.
+
+This finding is important because it demonstrates that economic disadvantage is not necessrily limited to individual neighborhoods. Instead, it can be concentrated across multiple neighboring communities. 
+
+### Insight 3: The relationship varies across cities
+
+Another interesting findings was that the strength of the spatial relationship between historical redlining and contemporart income varies considerably across urban areas.
+
+| Urban Area | Moran's I | Interpretation |
+|:---|---:|:---|
+| Atlanta | -0.540 | Stronger negative spatial association |
+| Twin Cities | -0.488 | Relatively strong negative spatial association |
+| St. Louis | -0.113 | Much weaker negative spatial association |
+
+Atlanta and the Twin Cities demonstrate stronger negative associations, while St.Louis demonstrates a considerably weaker relationship.
+
+This suggests that historical redlining is not associated with contemporary economic conditions in the same wat across all cities. Differences in urban development, demographic changes, and economic opportunities could explain these variations.
+
+## Conclusions / Big Picture
+
+Our project demonstrates that historical redlining remains associated with contemporary household income disparities in several American urban area. We found that economic inequality is geographically clustered, historical redlining is assocated with income in neighboring communities, and these relationships varies across cities.
+
+## Limitations and Future Work
 
 ## Works Cited
 
