@@ -12,6 +12,7 @@ Our principal data sources are the 2020–2024 American Community Survey five-ye
 
 - [Project website and report](https://mac-ds212-f26.github.io/ds212-project-group-4/)
 - [Interactive Shiny application](https://01a267b8-76c0-61e8-5b0f-c71b6c0ef5cc.share.connect.posit.cloud)
+- [Final project presentation](https://mac-ds212-f26.github.io/ds212-project-group-4/presentation.html)
 
 | Folder or file | Description |
 | --- | --- |
@@ -25,6 +26,8 @@ Our principal data sources are the 2020–2024 American Community Survey five-ye
 | `interactive-explorer.qmd` | Website page containing the interactive Shiny application. |
 | `_quarto.yml` | Quarto website configuration. |
 | `renv.lock` | Recorded R package environment. |
+| `presentation/` | Final presentation slides (PDF) and recorded presentation (MP4). |
+| `presentation.qmd` | Website page containing the final project presentation and accompanying slides. |
 
 ## What software (with the version numbers) need to be installed to run the code contained in this GitHub repository?
 
@@ -63,8 +66,8 @@ quarto render
 
 ## What does the expected output look like? You can use one or more screenshots of the main features.
 
-The expected output is an interactive Shiny application that allows users to explore the relationship between 
-historical redlining and contemporary household income across 15 U.S. urban areas.
+The expected output is the project website, which contains our final report, exploratory data analyses, recorded presentation and slides, and interactive Shiny application.
+The application allows users to explore the relationship between historical redlining and contemporary household income across 15 U.S. urban areas.
 
 The project's visualizations include: 
 
