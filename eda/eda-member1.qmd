@@ -225,16 +225,15 @@ tract_HRI_sf <- income_data_sf %>%
 
 
 ```{r}
-library(ISLR)
-library(SmartEDA)
-library(sf)
-library(dplyr)
-library(ggplot2)
-library(scales)
-library(patchwork)
-library(spdep)
+#library(SmartEDA)
+#library(sf)
+#library(dplyr)
+#library(ggplot2)
+#library(scales)
+#library(patchwork)
+#library(spdep)
 
-sf_use_s2(FALSE)
+#sf_use_s2(FALSE)
 
 tracts_sf <- read_sf("../data/processed/tract_HRI_cities_sf.shp")
 

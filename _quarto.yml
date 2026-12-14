@@ -66,6 +66,11 @@ book:
         - eda/eda-member2.qmd
         - eda/eda-member3.qmd
 
+    - part: "Data wrangling"
+      chapters:
+        - Changing_Data.qmd
+        - converting.qmd
+
   appendices:
   - appx/proposal.qmd
   - appx/case-study.qmd
