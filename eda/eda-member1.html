@@ -381,12 +381,33 @@ cookieconsent.run({
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
- <span class="menu-text">Appendices</span></a>
+ <span class="menu-text">Data wrangling</span></a>
           <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
             <i class="bi bi-chevron-right ms-2"></i>
           </a> 
       </div>
       <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Changing_Data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Data Wrangling</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../converting.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Converting Geometry</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../appx/proposal.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Proposal</span></a>
@@ -675,43 +696,42 @@ cookieconsent.run({
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource r number-lines code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1"></a><span class="fu">library</span>(ISLR)</span>
-<span id="cb3-2"><a href="#cb3-2"></a><span class="fu">library</span>(SmartEDA)</span>
-<span id="cb3-3"><a href="#cb3-3"></a><span class="fu">library</span>(sf)</span>
-<span id="cb3-4"><a href="#cb3-4"></a><span class="fu">library</span>(dplyr)</span>
-<span id="cb3-5"><a href="#cb3-5"></a><span class="fu">library</span>(ggplot2)</span>
-<span id="cb3-6"><a href="#cb3-6"></a><span class="fu">library</span>(scales)</span>
-<span id="cb3-7"><a href="#cb3-7"></a><span class="fu">library</span>(patchwork)</span>
-<span id="cb3-8"><a href="#cb3-8"></a><span class="fu">library</span>(spdep)</span>
-<span id="cb3-9"><a href="#cb3-9"></a></span>
-<span id="cb3-10"><a href="#cb3-10"></a><span class="fu">sf_use_s2</span>(<span class="cn">FALSE</span>)</span>
-<span id="cb3-11"><a href="#cb3-11"></a></span>
-<span id="cb3-12"><a href="#cb3-12"></a>tracts_sf <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">"../data/processed/tract_HRI_cities_sf.shp"</span>)</span>
-<span id="cb3-13"><a href="#cb3-13"></a></span>
-<span id="cb3-14"><a href="#cb3-14"></a><span class="co"># 1. Read the .dbf file directly (automatically converts '****' to NA)</span></span>
-<span id="cb3-15"><a href="#cb3-15"></a><span class="co">#df &lt;- read.dbf("../data/processed/tract_HRI_sf.dbf", as.is = TRUE)</span></span>
-<span id="cb3-16"><a href="#cb3-16"></a></span>
-<span id="cb3-17"><a href="#cb3-17"></a><span class="co"># Convert categorical variables to factors for SmartEDA &amp; ISLR modeling</span></span>
-<span id="cb3-18"><a href="#cb3-18"></a><span class="co">#df$race_cd &lt;- as.factor(df$race_cd)</span></span>
-<span id="cb3-19"><a href="#cb3-19"></a><span class="co">#df$race    &lt;- as.factor(df$race)</span></span>
-<span id="cb3-20"><a href="#cb3-20"></a></span>
-<span id="cb3-21"><a href="#cb3-21"></a><span class="co"># 2. SmartEDA: High-level dataset overview (rows, columns, missingness)</span></span>
-<span id="cb3-22"><a href="#cb3-22"></a><span class="co">#ExpData(data = df, type = 1)</span></span>
-<span id="cb3-23"><a href="#cb3-23"></a></span>
-<span id="cb3-24"><a href="#cb3-24"></a><span class="co"># 3. SmartEDA: Variable-by-variable structure, data types, and % missing</span></span>
-<span id="cb3-25"><a href="#cb3-25"></a><span class="co">#ExpData(data = df, type = 2)</span></span>
-<span id="cb3-26"><a href="#cb3-26"></a></span>
-<span id="cb3-27"><a href="#cb3-27"></a><span class="co"># 4. SmartEDA: Summary statistics for numeric variables (households, income, HRI)</span></span>
-<span id="cb3-28"><a href="#cb3-28"></a><span class="co">#ExpNumStat(df, by = "A", Outlier = TRUE, round = 2)</span></span>
-<span id="cb3-29"><a href="#cb3-29"></a></span>
-<span id="cb3-30"><a href="#cb3-30"></a><span class="co"># 5. SmartEDA: Income distribution grouped by race/ethnicity</span></span>
-<span id="cb3-31"><a href="#cb3-31"></a><span class="co">#ExpNumStat(df, by = "G", gp = "race_cd", Outlier = TRUE, round = 2)</span></span>
-<span id="cb3-32"><a href="#cb3-32"></a></span>
-<span id="cb3-33"><a href="#cb3-33"></a><span class="co"># 6. SmartEDA: Categorical frequency tables</span></span>
-<span id="cb3-34"><a href="#cb3-34"></a><span class="co">#ExpCTable(df)</span></span>
-<span id="cb3-35"><a href="#cb3-35"></a></span>
-<span id="cb3-36"><a href="#cb3-36"></a><span class="co"># 7. Generate a full interactive HTML EDA report</span></span>
-<span id="cb3-37"><a href="#cb3-37"></a><span class="co">#ExpReport(df, op_file = "Atlanta_Tracts_EDA.html")</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode numberSource r number-lines code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1"></a><span class="co">#library(SmartEDA)</span></span>
+<span id="cb3-2"><a href="#cb3-2"></a><span class="fu">library</span>(sf)</span>
+<span id="cb3-3"><a href="#cb3-3"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb3-4"><a href="#cb3-4"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb3-5"><a href="#cb3-5"></a><span class="fu">library</span>(scales)</span>
+<span id="cb3-6"><a href="#cb3-6"></a><span class="fu">library</span>(patchwork)</span>
+<span id="cb3-7"><a href="#cb3-7"></a><span class="fu">library</span>(spdep)</span>
+<span id="cb3-8"><a href="#cb3-8"></a></span>
+<span id="cb3-9"><a href="#cb3-9"></a><span class="co">#sf_use_s2(FALSE)</span></span>
+<span id="cb3-10"><a href="#cb3-10"></a></span>
+<span id="cb3-11"><a href="#cb3-11"></a>tracts_sf <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">"../data/processed/tract_HRI_cities_sf.shp"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12"></a></span>
+<span id="cb3-13"><a href="#cb3-13"></a><span class="co"># 1. Read the .dbf file directly (automatically converts '****' to NA)</span></span>
+<span id="cb3-14"><a href="#cb3-14"></a><span class="co">#df &lt;- read.dbf("../data/processed/tract_HRI_sf.dbf", as.is = TRUE)</span></span>
+<span id="cb3-15"><a href="#cb3-15"></a></span>
+<span id="cb3-16"><a href="#cb3-16"></a><span class="co"># Convert categorical variables to factors for SmartEDA &amp; ISLR modeling</span></span>
+<span id="cb3-17"><a href="#cb3-17"></a><span class="co">#df$race_cd &lt;- as.factor(df$race_cd)</span></span>
+<span id="cb3-18"><a href="#cb3-18"></a><span class="co">#df$race    &lt;- as.factor(df$race)</span></span>
+<span id="cb3-19"><a href="#cb3-19"></a></span>
+<span id="cb3-20"><a href="#cb3-20"></a><span class="co"># 2. SmartEDA: High-level dataset overview (rows, columns, missingness)</span></span>
+<span id="cb3-21"><a href="#cb3-21"></a><span class="co">#ExpData(data = df, type = 1)</span></span>
+<span id="cb3-22"><a href="#cb3-22"></a></span>
+<span id="cb3-23"><a href="#cb3-23"></a><span class="co"># 3. SmartEDA: Variable-by-variable structure, data types, and % missing</span></span>
+<span id="cb3-24"><a href="#cb3-24"></a><span class="co">#ExpData(data = df, type = 2)</span></span>
+<span id="cb3-25"><a href="#cb3-25"></a></span>
+<span id="cb3-26"><a href="#cb3-26"></a><span class="co"># 4. SmartEDA: Summary statistics for numeric variables (households, income, HRI)</span></span>
+<span id="cb3-27"><a href="#cb3-27"></a><span class="co">#ExpNumStat(df, by = "A", Outlier = TRUE, round = 2)</span></span>
+<span id="cb3-28"><a href="#cb3-28"></a></span>
+<span id="cb3-29"><a href="#cb3-29"></a><span class="co"># 5. SmartEDA: Income distribution grouped by race/ethnicity</span></span>
+<span id="cb3-30"><a href="#cb3-30"></a><span class="co">#ExpNumStat(df, by = "G", gp = "race_cd", Outlier = TRUE, round = 2)</span></span>
+<span id="cb3-31"><a href="#cb3-31"></a></span>
+<span id="cb3-32"><a href="#cb3-32"></a><span class="co"># 6. SmartEDA: Categorical frequency tables</span></span>
+<span id="cb3-33"><a href="#cb3-33"></a><span class="co">#ExpCTable(df)</span></span>
+<span id="cb3-34"><a href="#cb3-34"></a></span>
+<span id="cb3-35"><a href="#cb3-35"></a><span class="co"># 7. Generate a full interactive HTML EDA report</span></span>
+<span id="cb3-36"><a href="#cb3-36"></a><span class="co">#ExpReport(df, op_file = "Atlanta_Tracts_EDA.html")</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -2006,447 +2026,446 @@ sample estimates:
 <span id="cb33-229"><a href="#cb33-229"></a></span>
 <span id="cb33-230"><a href="#cb33-230"></a></span>
 <span id="cb33-233"><a href="#cb33-233"></a><span class="in">```{r}</span></span>
-<span id="cb33-234"><a href="#cb33-234"></a><span class="fu">library</span>(ISLR)</span>
-<span id="cb33-235"><a href="#cb33-235"></a><span class="fu">library</span>(SmartEDA)</span>
-<span id="cb33-236"><a href="#cb33-236"></a><span class="fu">library</span>(sf)</span>
-<span id="cb33-237"><a href="#cb33-237"></a><span class="fu">library</span>(dplyr)</span>
-<span id="cb33-238"><a href="#cb33-238"></a><span class="fu">library</span>(ggplot2)</span>
-<span id="cb33-239"><a href="#cb33-239"></a><span class="fu">library</span>(scales)</span>
-<span id="cb33-240"><a href="#cb33-240"></a><span class="fu">library</span>(patchwork)</span>
-<span id="cb33-241"><a href="#cb33-241"></a><span class="fu">library</span>(spdep)</span>
-<span id="cb33-242"><a href="#cb33-242"></a></span>
-<span id="cb33-243"><a href="#cb33-243"></a><span class="fu">sf_use_s2</span>(<span class="cn">FALSE</span>)</span>
-<span id="cb33-244"><a href="#cb33-244"></a></span>
-<span id="cb33-245"><a href="#cb33-245"></a>tracts_sf <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">"../data/processed/tract_HRI_cities_sf.shp"</span>)</span>
-<span id="cb33-246"><a href="#cb33-246"></a></span>
-<span id="cb33-247"><a href="#cb33-247"></a><span class="co"># 1. Read the .dbf file directly (automatically converts '****' to NA)</span></span>
-<span id="cb33-248"><a href="#cb33-248"></a><span class="co">#df &lt;- read.dbf("../data/processed/tract_HRI_sf.dbf", as.is = TRUE)</span></span>
-<span id="cb33-249"><a href="#cb33-249"></a></span>
-<span id="cb33-250"><a href="#cb33-250"></a><span class="co"># Convert categorical variables to factors for SmartEDA &amp; ISLR modeling</span></span>
-<span id="cb33-251"><a href="#cb33-251"></a><span class="co">#df$race_cd &lt;- as.factor(df$race_cd)</span></span>
-<span id="cb33-252"><a href="#cb33-252"></a><span class="co">#df$race    &lt;- as.factor(df$race)</span></span>
-<span id="cb33-253"><a href="#cb33-253"></a></span>
-<span id="cb33-254"><a href="#cb33-254"></a><span class="co"># 2. SmartEDA: High-level dataset overview (rows, columns, missingness)</span></span>
-<span id="cb33-255"><a href="#cb33-255"></a><span class="co">#ExpData(data = df, type = 1)</span></span>
-<span id="cb33-256"><a href="#cb33-256"></a></span>
-<span id="cb33-257"><a href="#cb33-257"></a><span class="co"># 3. SmartEDA: Variable-by-variable structure, data types, and % missing</span></span>
-<span id="cb33-258"><a href="#cb33-258"></a><span class="co">#ExpData(data = df, type = 2)</span></span>
-<span id="cb33-259"><a href="#cb33-259"></a></span>
-<span id="cb33-260"><a href="#cb33-260"></a><span class="co"># 4. SmartEDA: Summary statistics for numeric variables (households, income, HRI)</span></span>
-<span id="cb33-261"><a href="#cb33-261"></a><span class="co">#ExpNumStat(df, by = "A", Outlier = TRUE, round = 2)</span></span>
-<span id="cb33-262"><a href="#cb33-262"></a></span>
-<span id="cb33-263"><a href="#cb33-263"></a><span class="co"># 5. SmartEDA: Income distribution grouped by race/ethnicity</span></span>
-<span id="cb33-264"><a href="#cb33-264"></a><span class="co">#ExpNumStat(df, by = "G", gp = "race_cd", Outlier = TRUE, round = 2)</span></span>
-<span id="cb33-265"><a href="#cb33-265"></a></span>
-<span id="cb33-266"><a href="#cb33-266"></a><span class="co"># 6. SmartEDA: Categorical frequency tables</span></span>
-<span id="cb33-267"><a href="#cb33-267"></a><span class="co">#ExpCTable(df)</span></span>
-<span id="cb33-268"><a href="#cb33-268"></a></span>
-<span id="cb33-269"><a href="#cb33-269"></a><span class="co"># 7. Generate a full interactive HTML EDA report</span></span>
-<span id="cb33-270"><a href="#cb33-270"></a><span class="co">#ExpReport(df, op_file = "Atlanta_Tracts_EDA.html")</span></span>
-<span id="cb33-271"><a href="#cb33-271"></a><span class="in">```</span></span>
+<span id="cb33-234"><a href="#cb33-234"></a><span class="fu">library</span>(SmartEDA)</span>
+<span id="cb33-235"><a href="#cb33-235"></a><span class="fu">library</span>(sf)</span>
+<span id="cb33-236"><a href="#cb33-236"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb33-237"><a href="#cb33-237"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb33-238"><a href="#cb33-238"></a><span class="fu">library</span>(scales)</span>
+<span id="cb33-239"><a href="#cb33-239"></a><span class="fu">library</span>(patchwork)</span>
+<span id="cb33-240"><a href="#cb33-240"></a><span class="fu">library</span>(spdep)</span>
+<span id="cb33-241"><a href="#cb33-241"></a></span>
+<span id="cb33-242"><a href="#cb33-242"></a><span class="co">#sf_use_s2(FALSE)</span></span>
+<span id="cb33-243"><a href="#cb33-243"></a></span>
+<span id="cb33-244"><a href="#cb33-244"></a>tracts_sf <span class="ot">&lt;-</span> <span class="fu">read_sf</span>(<span class="st">"../data/processed/tract_HRI_cities_sf.shp"</span>)</span>
+<span id="cb33-245"><a href="#cb33-245"></a></span>
+<span id="cb33-246"><a href="#cb33-246"></a><span class="co"># 1. Read the .dbf file directly (automatically converts '****' to NA)</span></span>
+<span id="cb33-247"><a href="#cb33-247"></a><span class="co">#df &lt;- read.dbf("../data/processed/tract_HRI_sf.dbf", as.is = TRUE)</span></span>
+<span id="cb33-248"><a href="#cb33-248"></a></span>
+<span id="cb33-249"><a href="#cb33-249"></a><span class="co"># Convert categorical variables to factors for SmartEDA &amp; ISLR modeling</span></span>
+<span id="cb33-250"><a href="#cb33-250"></a><span class="co">#df$race_cd &lt;- as.factor(df$race_cd)</span></span>
+<span id="cb33-251"><a href="#cb33-251"></a><span class="co">#df$race    &lt;- as.factor(df$race)</span></span>
+<span id="cb33-252"><a href="#cb33-252"></a></span>
+<span id="cb33-253"><a href="#cb33-253"></a><span class="co"># 2. SmartEDA: High-level dataset overview (rows, columns, missingness)</span></span>
+<span id="cb33-254"><a href="#cb33-254"></a><span class="co">#ExpData(data = df, type = 1)</span></span>
+<span id="cb33-255"><a href="#cb33-255"></a></span>
+<span id="cb33-256"><a href="#cb33-256"></a><span class="co"># 3. SmartEDA: Variable-by-variable structure, data types, and % missing</span></span>
+<span id="cb33-257"><a href="#cb33-257"></a><span class="co">#ExpData(data = df, type = 2)</span></span>
+<span id="cb33-258"><a href="#cb33-258"></a></span>
+<span id="cb33-259"><a href="#cb33-259"></a><span class="co"># 4. SmartEDA: Summary statistics for numeric variables (households, income, HRI)</span></span>
+<span id="cb33-260"><a href="#cb33-260"></a><span class="co">#ExpNumStat(df, by = "A", Outlier = TRUE, round = 2)</span></span>
+<span id="cb33-261"><a href="#cb33-261"></a></span>
+<span id="cb33-262"><a href="#cb33-262"></a><span class="co"># 5. SmartEDA: Income distribution grouped by race/ethnicity</span></span>
+<span id="cb33-263"><a href="#cb33-263"></a><span class="co">#ExpNumStat(df, by = "G", gp = "race_cd", Outlier = TRUE, round = 2)</span></span>
+<span id="cb33-264"><a href="#cb33-264"></a></span>
+<span id="cb33-265"><a href="#cb33-265"></a><span class="co"># 6. SmartEDA: Categorical frequency tables</span></span>
+<span id="cb33-266"><a href="#cb33-266"></a><span class="co">#ExpCTable(df)</span></span>
+<span id="cb33-267"><a href="#cb33-267"></a></span>
+<span id="cb33-268"><a href="#cb33-268"></a><span class="co"># 7. Generate a full interactive HTML EDA report</span></span>
+<span id="cb33-269"><a href="#cb33-269"></a><span class="co">#ExpReport(df, op_file = "Atlanta_Tracts_EDA.html")</span></span>
+<span id="cb33-270"><a href="#cb33-270"></a><span class="in">```</span></span>
+<span id="cb33-271"><a href="#cb33-271"></a></span>
 <span id="cb33-272"><a href="#cb33-272"></a></span>
 <span id="cb33-273"><a href="#cb33-273"></a></span>
-<span id="cb33-274"><a href="#cb33-274"></a></span>
-<span id="cb33-277"><a href="#cb33-277"></a><span class="in">```{r}</span></span>
-<span id="cb33-278"><a href="#cb33-278"></a><span class="co"># 2. Subset to Atlanta and aggregate to 1 row per Census Tract (GEOID)</span></span>
-<span id="cb33-279"><a href="#cb33-279"></a>atlanta_income <span class="ot">&lt;-</span> tracts_sf <span class="sc">%&gt;%</span></span>
-<span id="cb33-280"><a href="#cb33-280"></a>  <span class="fu">filter</span>(city <span class="sc">==</span> <span class="st">"Atlanta"</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb33-281"><a href="#cb33-281"></a>  <span class="co"># Option A: Household-weighted mean across mutually exclusive race groups (A-G)</span></span>
-<span id="cb33-282"><a href="#cb33-282"></a>  <span class="fu">filter</span>(race_cd <span class="sc">%in%</span> LETTERS[<span class="dv">1</span><span class="sc">:</span><span class="dv">7</span>]) <span class="sc">%&gt;%</span></span>
-<span id="cb33-283"><a href="#cb33-283"></a>  <span class="fu">group_by</span>(GEOID, trct_nm) <span class="sc">%&gt;%</span></span>
-<span id="cb33-284"><a href="#cb33-284"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb33-285"><a href="#cb33-285"></a>    <span class="at">total_hh =</span> <span class="fu">sum</span>(hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb33-286"><a href="#cb33-286"></a>    <span class="at">weighted_mean_inc =</span> <span class="fu">sum</span>(men_ncm <span class="sc">*</span> hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="fu">sum</span>(hoshlds[<span class="sc">!</span><span class="fu">is.na</span>(men_ncm)], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb33-287"><a href="#cb33-287"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
-<span id="cb33-288"><a href="#cb33-288"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb33-289"><a href="#cb33-289"></a>  <span class="co"># Replace NaN (tracts with 0 households, like Tract 68.01) with NA</span></span>
-<span id="cb33-290"><a href="#cb33-290"></a>  <span class="fu">mutate</span>(<span class="at">weighted_mean_inc =</span> <span class="fu">ifelse</span>(<span class="fu">is.nan</span>(weighted_mean_inc), <span class="cn">NA</span>, weighted_mean_inc))</span>
-<span id="cb33-291"><a href="#cb33-291"></a></span>
-<span id="cb33-292"><a href="#cb33-292"></a><span class="co"># --- Alternative Option B: Map a specific demographic subset (e.g., Black Alone, race_cd == "B") ---</span></span>
-<span id="cb33-293"><a href="#cb33-293"></a><span class="co"># atlanta_income &lt;- tracts_sf %&gt;%</span></span>
-<span id="cb33-294"><a href="#cb33-294"></a><span class="co">#   filter(city == "Atlanta", race_cd == "B") %&gt;%</span></span>
-<span id="cb33-295"><a href="#cb33-295"></a><span class="co">#   rename(weighted_mean_inc = men_ncm)</span></span>
-<span id="cb33-296"><a href="#cb33-296"></a></span>
-<span id="cb33-297"><a href="#cb33-297"></a><span class="co"># 3. Plot the choropleth map</span></span>
-<span id="cb33-298"><a href="#cb33-298"></a><span class="fu">ggplot</span>(<span class="at">data =</span> atlanta_income) <span class="sc">+</span></span>
-<span id="cb33-299"><a href="#cb33-299"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> weighted_mean_inc), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-300"><a href="#cb33-300"></a>  <span class="fu">scale_fill_viridis_c</span>(</span>
-<span id="cb33-301"><a href="#cb33-301"></a>    <span class="at">option =</span> <span class="st">"magma"</span>,</span>
-<span id="cb33-302"><a href="#cb33-302"></a>    <span class="at">direction =</span> <span class="sc">-</span><span class="dv">1</span>,</span>
-<span id="cb33-303"><a href="#cb33-303"></a>    <span class="at">labels =</span> <span class="fu">dollar_format</span>(),</span>
-<span id="cb33-304"><a href="#cb33-304"></a>    <span class="at">na.value =</span> <span class="st">"grey85"</span>,</span>
-<span id="cb33-305"><a href="#cb33-305"></a>    <span class="at">name =</span> <span class="st">"Mean Income"</span></span>
-<span id="cb33-306"><a href="#cb33-306"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-307"><a href="#cb33-307"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-308"><a href="#cb33-308"></a>    <span class="at">title =</span> <span class="st">"Mean Household Income by Census Tract"</span>,</span>
-<span id="cb33-309"><a href="#cb33-309"></a>    <span class="at">subtitle =</span> <span class="st">"Atlanta, GA (Fulton County) — Household-Weighted Tract Average"</span>,</span>
-<span id="cb33-310"><a href="#cb33-310"></a>    <span class="at">caption =</span> <span class="st">"Source: tract_HRI_sf | Grey tracts indicate zero households or suppressed data"</span></span>
-<span id="cb33-311"><a href="#cb33-311"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-312"><a href="#cb33-312"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
-<span id="cb33-313"><a href="#cb33-313"></a>  <span class="fu">theme</span>(</span>
-<span id="cb33-314"><a href="#cb33-314"></a>    <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">14</span>, <span class="at">margin =</span> <span class="fu">margin</span>(<span class="at">b =</span> <span class="dv">4</span>)),</span>
-<span id="cb33-315"><a href="#cb33-315"></a>    <span class="at">plot.subtitle =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">10</span>, <span class="at">color =</span> <span class="st">"grey30"</span>, <span class="at">margin =</span> <span class="fu">margin</span>(<span class="at">b =</span> <span class="dv">10</span>)),</span>
-<span id="cb33-316"><a href="#cb33-316"></a>    <span class="at">legend.position =</span> <span class="st">"right"</span></span>
-<span id="cb33-317"><a href="#cb33-317"></a>  )</span>
-<span id="cb33-318"><a href="#cb33-318"></a></span>
-<span id="cb33-319"><a href="#cb33-319"></a><span class="co">#ggsave("../figures/MI_tract_geo.png")</span></span>
-<span id="cb33-320"><a href="#cb33-320"></a><span class="in">```</span></span>
+<span id="cb33-276"><a href="#cb33-276"></a><span class="in">```{r}</span></span>
+<span id="cb33-277"><a href="#cb33-277"></a><span class="co"># 2. Subset to Atlanta and aggregate to 1 row per Census Tract (GEOID)</span></span>
+<span id="cb33-278"><a href="#cb33-278"></a>atlanta_income <span class="ot">&lt;-</span> tracts_sf <span class="sc">%&gt;%</span></span>
+<span id="cb33-279"><a href="#cb33-279"></a>  <span class="fu">filter</span>(city <span class="sc">==</span> <span class="st">"Atlanta"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb33-280"><a href="#cb33-280"></a>  <span class="co"># Option A: Household-weighted mean across mutually exclusive race groups (A-G)</span></span>
+<span id="cb33-281"><a href="#cb33-281"></a>  <span class="fu">filter</span>(race_cd <span class="sc">%in%</span> LETTERS[<span class="dv">1</span><span class="sc">:</span><span class="dv">7</span>]) <span class="sc">%&gt;%</span></span>
+<span id="cb33-282"><a href="#cb33-282"></a>  <span class="fu">group_by</span>(GEOID, trct_nm) <span class="sc">%&gt;%</span></span>
+<span id="cb33-283"><a href="#cb33-283"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb33-284"><a href="#cb33-284"></a>    <span class="at">total_hh =</span> <span class="fu">sum</span>(hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb33-285"><a href="#cb33-285"></a>    <span class="at">weighted_mean_inc =</span> <span class="fu">sum</span>(men_ncm <span class="sc">*</span> hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="fu">sum</span>(hoshlds[<span class="sc">!</span><span class="fu">is.na</span>(men_ncm)], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb33-286"><a href="#cb33-286"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb33-287"><a href="#cb33-287"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb33-288"><a href="#cb33-288"></a>  <span class="co"># Replace NaN (tracts with 0 households, like Tract 68.01) with NA</span></span>
+<span id="cb33-289"><a href="#cb33-289"></a>  <span class="fu">mutate</span>(<span class="at">weighted_mean_inc =</span> <span class="fu">ifelse</span>(<span class="fu">is.nan</span>(weighted_mean_inc), <span class="cn">NA</span>, weighted_mean_inc))</span>
+<span id="cb33-290"><a href="#cb33-290"></a></span>
+<span id="cb33-291"><a href="#cb33-291"></a><span class="co"># --- Alternative Option B: Map a specific demographic subset (e.g., Black Alone, race_cd == "B") ---</span></span>
+<span id="cb33-292"><a href="#cb33-292"></a><span class="co"># atlanta_income &lt;- tracts_sf %&gt;%</span></span>
+<span id="cb33-293"><a href="#cb33-293"></a><span class="co">#   filter(city == "Atlanta", race_cd == "B") %&gt;%</span></span>
+<span id="cb33-294"><a href="#cb33-294"></a><span class="co">#   rename(weighted_mean_inc = men_ncm)</span></span>
+<span id="cb33-295"><a href="#cb33-295"></a></span>
+<span id="cb33-296"><a href="#cb33-296"></a><span class="co"># 3. Plot the choropleth map</span></span>
+<span id="cb33-297"><a href="#cb33-297"></a><span class="fu">ggplot</span>(<span class="at">data =</span> atlanta_income) <span class="sc">+</span></span>
+<span id="cb33-298"><a href="#cb33-298"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> weighted_mean_inc), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-299"><a href="#cb33-299"></a>  <span class="fu">scale_fill_viridis_c</span>(</span>
+<span id="cb33-300"><a href="#cb33-300"></a>    <span class="at">option =</span> <span class="st">"magma"</span>,</span>
+<span id="cb33-301"><a href="#cb33-301"></a>    <span class="at">direction =</span> <span class="sc">-</span><span class="dv">1</span>,</span>
+<span id="cb33-302"><a href="#cb33-302"></a>    <span class="at">labels =</span> <span class="fu">dollar_format</span>(),</span>
+<span id="cb33-303"><a href="#cb33-303"></a>    <span class="at">na.value =</span> <span class="st">"grey85"</span>,</span>
+<span id="cb33-304"><a href="#cb33-304"></a>    <span class="at">name =</span> <span class="st">"Mean Income"</span></span>
+<span id="cb33-305"><a href="#cb33-305"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-306"><a href="#cb33-306"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-307"><a href="#cb33-307"></a>    <span class="at">title =</span> <span class="st">"Mean Household Income by Census Tract"</span>,</span>
+<span id="cb33-308"><a href="#cb33-308"></a>    <span class="at">subtitle =</span> <span class="st">"Atlanta, GA (Fulton County) — Household-Weighted Tract Average"</span>,</span>
+<span id="cb33-309"><a href="#cb33-309"></a>    <span class="at">caption =</span> <span class="st">"Source: tract_HRI_sf | Grey tracts indicate zero households or suppressed data"</span></span>
+<span id="cb33-310"><a href="#cb33-310"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-311"><a href="#cb33-311"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
+<span id="cb33-312"><a href="#cb33-312"></a>  <span class="fu">theme</span>(</span>
+<span id="cb33-313"><a href="#cb33-313"></a>    <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">14</span>, <span class="at">margin =</span> <span class="fu">margin</span>(<span class="at">b =</span> <span class="dv">4</span>)),</span>
+<span id="cb33-314"><a href="#cb33-314"></a>    <span class="at">plot.subtitle =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">10</span>, <span class="at">color =</span> <span class="st">"grey30"</span>, <span class="at">margin =</span> <span class="fu">margin</span>(<span class="at">b =</span> <span class="dv">10</span>)),</span>
+<span id="cb33-315"><a href="#cb33-315"></a>    <span class="at">legend.position =</span> <span class="st">"right"</span></span>
+<span id="cb33-316"><a href="#cb33-316"></a>  )</span>
+<span id="cb33-317"><a href="#cb33-317"></a></span>
+<span id="cb33-318"><a href="#cb33-318"></a><span class="co">#ggsave("../figures/MI_tract_geo.png")</span></span>
+<span id="cb33-319"><a href="#cb33-319"></a><span class="in">```</span></span>
+<span id="cb33-320"><a href="#cb33-320"></a></span>
 <span id="cb33-321"><a href="#cb33-321"></a></span>
-<span id="cb33-322"><a href="#cb33-322"></a></span>
-<span id="cb33-325"><a href="#cb33-325"></a><span class="in">```{r}</span></span>
-<span id="cb33-326"><a href="#cb33-326"></a><span class="co"># 1. Load spatial data and aggregate to 1 row per Census Tract (GEOID)</span></span>
+<span id="cb33-324"><a href="#cb33-324"></a><span class="in">```{r}</span></span>
+<span id="cb33-325"><a href="#cb33-325"></a><span class="co"># 1. Load spatial data and aggregate to 1 row per Census Tract (GEOID)</span></span>
+<span id="cb33-326"><a href="#cb33-326"></a></span>
 <span id="cb33-327"><a href="#cb33-327"></a></span>
-<span id="cb33-328"><a href="#cb33-328"></a></span>
-<span id="cb33-329"><a href="#cb33-329"></a><span class="co"># 2. Map A: Historical Redlining Index (HRI2020: 1 = Best/Green, 4 = Hazardous/Red)</span></span>
-<span id="cb33-330"><a href="#cb33-330"></a>atlanta_tracts <span class="ot">&lt;-</span> tracts_sf <span class="sc">%&gt;%</span></span>
-<span id="cb33-331"><a href="#cb33-331"></a>  <span class="fu">filter</span>(city <span class="sc">==</span> <span class="st">"Atlanta"</span>, race_cd <span class="sc">%in%</span> LETTERS[<span class="dv">1</span><span class="sc">:</span><span class="dv">7</span>]) <span class="sc">%&gt;%</span></span>
-<span id="cb33-332"><a href="#cb33-332"></a>  <span class="fu">group_by</span>(GEOID, trct_nm) <span class="sc">%&gt;%</span></span>
-<span id="cb33-333"><a href="#cb33-333"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb33-334"><a href="#cb33-334"></a>    <span class="at">HRI2020 =</span> <span class="fu">first</span>(HRI2020),</span>
-<span id="cb33-335"><a href="#cb33-335"></a>    <span class="at">total_hh =</span> <span class="fu">sum</span>(hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb33-336"><a href="#cb33-336"></a>    <span class="at">mean_inc =</span> <span class="fu">sum</span>(men_ncm <span class="sc">*</span> hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="fu">sum</span>(hoshlds[<span class="sc">!</span><span class="fu">is.na</span>(men_ncm)], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb33-337"><a href="#cb33-337"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
-<span id="cb33-338"><a href="#cb33-338"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb33-339"><a href="#cb33-339"></a>  <span class="fu">mutate</span>(<span class="at">mean_inc =</span> <span class="fu">ifelse</span>(<span class="fu">is.nan</span>(mean_inc), <span class="cn">NA</span>, mean_inc))</span>
-<span id="cb33-340"><a href="#cb33-340"></a></span>
-<span id="cb33-341"><a href="#cb33-341"></a>p_hri <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(atlanta_tracts) <span class="sc">+</span></span>
-<span id="cb33-342"><a href="#cb33-342"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> HRI2020), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-343"><a href="#cb33-343"></a>  <span class="fu">scale_fill_viridis_c</span>(</span>
-<span id="cb33-344"><a href="#cb33-344"></a>    <span class="at">option =</span> <span class="st">"plasma"</span>,</span>
-<span id="cb33-345"><a href="#cb33-345"></a>    <span class="at">direction =</span> <span class="sc">-</span><span class="dv">1</span>,</span>
-<span id="cb33-346"><a href="#cb33-346"></a>    <span class="at">na.value =</span> <span class="st">"grey85"</span>,</span>
-<span id="cb33-347"><a href="#cb33-347"></a>    <span class="at">name =</span> <span class="st">"HRI (1–4)"</span></span>
-<span id="cb33-348"><a href="#cb33-348"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-349"><a href="#cb33-349"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-350"><a href="#cb33-350"></a>    <span class="at">title =</span> <span class="st">"Historical Redlining (HRI 2020)"</span>,</span>
-<span id="cb33-351"><a href="#cb33-351"></a>    <span class="at">subtitle =</span> <span class="st">"Higher scores indicate historically redlined areas"</span></span>
-<span id="cb33-352"><a href="#cb33-352"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-353"><a href="#cb33-353"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
-<span id="cb33-354"><a href="#cb33-354"></a>  <span class="fu">theme</span>(</span>
-<span id="cb33-355"><a href="#cb33-355"></a>    <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">12</span>),</span>
-<span id="cb33-356"><a href="#cb33-356"></a>    <span class="at">plot.subtitle =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">9</span>, <span class="at">color =</span> <span class="st">"grey30"</span>)</span>
-<span id="cb33-357"><a href="#cb33-357"></a>  )</span>
-<span id="cb33-358"><a href="#cb33-358"></a></span>
-<span id="cb33-359"><a href="#cb33-359"></a><span class="co"># 3. Map B: Household-Weighted Mean Income</span></span>
-<span id="cb33-360"><a href="#cb33-360"></a>p_inc <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(atlanta_tracts) <span class="sc">+</span></span>
-<span id="cb33-361"><a href="#cb33-361"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> mean_inc), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-362"><a href="#cb33-362"></a>  <span class="fu">scale_fill_viridis_c</span>(</span>
-<span id="cb33-363"><a href="#cb33-363"></a>    <span class="at">option =</span> <span class="st">"viridis"</span>,</span>
-<span id="cb33-364"><a href="#cb33-364"></a>    <span class="at">labels =</span> <span class="fu">dollar_format</span>(<span class="at">scale =</span> <span class="fl">1e-3</span>, <span class="at">suffix =</span> <span class="st">"k"</span>),</span>
-<span id="cb33-365"><a href="#cb33-365"></a>    <span class="at">na.value =</span> <span class="st">"grey85"</span>,</span>
-<span id="cb33-366"><a href="#cb33-366"></a>    <span class="at">name =</span> <span class="st">"Mean Income"</span></span>
-<span id="cb33-367"><a href="#cb33-367"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-368"><a href="#cb33-368"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-369"><a href="#cb33-369"></a>    <span class="at">title =</span> <span class="st">"Mean Household Income"</span>,</span>
-<span id="cb33-370"><a href="#cb33-370"></a>    <span class="at">subtitle =</span> <span class="st">"Household-weighted tract average ($)"</span></span>
-<span id="cb33-371"><a href="#cb33-371"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-372"><a href="#cb33-372"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
-<span id="cb33-373"><a href="#cb33-373"></a>  <span class="fu">theme</span>(</span>
-<span id="cb33-374"><a href="#cb33-374"></a>    <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">12</span>),</span>
-<span id="cb33-375"><a href="#cb33-375"></a>    <span class="at">plot.subtitle =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">9</span>, <span class="at">color =</span> <span class="st">"grey30"</span>)</span>
-<span id="cb33-376"><a href="#cb33-376"></a>  )</span>
-<span id="cb33-377"><a href="#cb33-377"></a></span>
-<span id="cb33-378"><a href="#cb33-378"></a><span class="co"># 4. Combine maps side-by-side</span></span>
-<span id="cb33-379"><a href="#cb33-379"></a>(p_hri <span class="sc">|</span> p_inc) <span class="sc">+</span></span>
-<span id="cb33-380"><a href="#cb33-380"></a>  <span class="fu">plot_annotation</span>(</span>
-<span id="cb33-381"><a href="#cb33-381"></a>    <span class="at">title =</span> <span class="st">"Redlining Legacy &amp; Contemporary Income in Atlanta, GA"</span>,</span>
-<span id="cb33-382"><a href="#cb33-382"></a>    <span class="at">caption =</span> <span class="st">"Source: tract_HRI_sf | Grey tracts indicate missing HRI scores or zero households"</span></span>
-<span id="cb33-383"><a href="#cb33-383"></a>  )</span>
-<span id="cb33-384"><a href="#cb33-384"></a></span>
-<span id="cb33-385"><a href="#cb33-385"></a><span class="co">#ggsave("../figures/MI_HRI_COMP_tract_geo.png")</span></span>
-<span id="cb33-386"><a href="#cb33-386"></a><span class="in">```</span></span>
+<span id="cb33-328"><a href="#cb33-328"></a><span class="co"># 2. Map A: Historical Redlining Index (HRI2020: 1 = Best/Green, 4 = Hazardous/Red)</span></span>
+<span id="cb33-329"><a href="#cb33-329"></a>atlanta_tracts <span class="ot">&lt;-</span> tracts_sf <span class="sc">%&gt;%</span></span>
+<span id="cb33-330"><a href="#cb33-330"></a>  <span class="fu">filter</span>(city <span class="sc">==</span> <span class="st">"Atlanta"</span>, race_cd <span class="sc">%in%</span> LETTERS[<span class="dv">1</span><span class="sc">:</span><span class="dv">7</span>]) <span class="sc">%&gt;%</span></span>
+<span id="cb33-331"><a href="#cb33-331"></a>  <span class="fu">group_by</span>(GEOID, trct_nm) <span class="sc">%&gt;%</span></span>
+<span id="cb33-332"><a href="#cb33-332"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb33-333"><a href="#cb33-333"></a>    <span class="at">HRI2020 =</span> <span class="fu">first</span>(HRI2020),</span>
+<span id="cb33-334"><a href="#cb33-334"></a>    <span class="at">total_hh =</span> <span class="fu">sum</span>(hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb33-335"><a href="#cb33-335"></a>    <span class="at">mean_inc =</span> <span class="fu">sum</span>(men_ncm <span class="sc">*</span> hoshlds, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="fu">sum</span>(hoshlds[<span class="sc">!</span><span class="fu">is.na</span>(men_ncm)], <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb33-336"><a href="#cb33-336"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb33-337"><a href="#cb33-337"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb33-338"><a href="#cb33-338"></a>  <span class="fu">mutate</span>(<span class="at">mean_inc =</span> <span class="fu">ifelse</span>(<span class="fu">is.nan</span>(mean_inc), <span class="cn">NA</span>, mean_inc))</span>
+<span id="cb33-339"><a href="#cb33-339"></a></span>
+<span id="cb33-340"><a href="#cb33-340"></a>p_hri <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(atlanta_tracts) <span class="sc">+</span></span>
+<span id="cb33-341"><a href="#cb33-341"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> HRI2020), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-342"><a href="#cb33-342"></a>  <span class="fu">scale_fill_viridis_c</span>(</span>
+<span id="cb33-343"><a href="#cb33-343"></a>    <span class="at">option =</span> <span class="st">"plasma"</span>,</span>
+<span id="cb33-344"><a href="#cb33-344"></a>    <span class="at">direction =</span> <span class="sc">-</span><span class="dv">1</span>,</span>
+<span id="cb33-345"><a href="#cb33-345"></a>    <span class="at">na.value =</span> <span class="st">"grey85"</span>,</span>
+<span id="cb33-346"><a href="#cb33-346"></a>    <span class="at">name =</span> <span class="st">"HRI (1–4)"</span></span>
+<span id="cb33-347"><a href="#cb33-347"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-348"><a href="#cb33-348"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-349"><a href="#cb33-349"></a>    <span class="at">title =</span> <span class="st">"Historical Redlining (HRI 2020)"</span>,</span>
+<span id="cb33-350"><a href="#cb33-350"></a>    <span class="at">subtitle =</span> <span class="st">"Higher scores indicate historically redlined areas"</span></span>
+<span id="cb33-351"><a href="#cb33-351"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-352"><a href="#cb33-352"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
+<span id="cb33-353"><a href="#cb33-353"></a>  <span class="fu">theme</span>(</span>
+<span id="cb33-354"><a href="#cb33-354"></a>    <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">12</span>),</span>
+<span id="cb33-355"><a href="#cb33-355"></a>    <span class="at">plot.subtitle =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">9</span>, <span class="at">color =</span> <span class="st">"grey30"</span>)</span>
+<span id="cb33-356"><a href="#cb33-356"></a>  )</span>
+<span id="cb33-357"><a href="#cb33-357"></a></span>
+<span id="cb33-358"><a href="#cb33-358"></a><span class="co"># 3. Map B: Household-Weighted Mean Income</span></span>
+<span id="cb33-359"><a href="#cb33-359"></a>p_inc <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(atlanta_tracts) <span class="sc">+</span></span>
+<span id="cb33-360"><a href="#cb33-360"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> mean_inc), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-361"><a href="#cb33-361"></a>  <span class="fu">scale_fill_viridis_c</span>(</span>
+<span id="cb33-362"><a href="#cb33-362"></a>    <span class="at">option =</span> <span class="st">"viridis"</span>,</span>
+<span id="cb33-363"><a href="#cb33-363"></a>    <span class="at">labels =</span> <span class="fu">dollar_format</span>(<span class="at">scale =</span> <span class="fl">1e-3</span>, <span class="at">suffix =</span> <span class="st">"k"</span>),</span>
+<span id="cb33-364"><a href="#cb33-364"></a>    <span class="at">na.value =</span> <span class="st">"grey85"</span>,</span>
+<span id="cb33-365"><a href="#cb33-365"></a>    <span class="at">name =</span> <span class="st">"Mean Income"</span></span>
+<span id="cb33-366"><a href="#cb33-366"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-367"><a href="#cb33-367"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-368"><a href="#cb33-368"></a>    <span class="at">title =</span> <span class="st">"Mean Household Income"</span>,</span>
+<span id="cb33-369"><a href="#cb33-369"></a>    <span class="at">subtitle =</span> <span class="st">"Household-weighted tract average ($)"</span></span>
+<span id="cb33-370"><a href="#cb33-370"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-371"><a href="#cb33-371"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
+<span id="cb33-372"><a href="#cb33-372"></a>  <span class="fu">theme</span>(</span>
+<span id="cb33-373"><a href="#cb33-373"></a>    <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">12</span>),</span>
+<span id="cb33-374"><a href="#cb33-374"></a>    <span class="at">plot.subtitle =</span> <span class="fu">element_text</span>(<span class="at">size =</span> <span class="dv">9</span>, <span class="at">color =</span> <span class="st">"grey30"</span>)</span>
+<span id="cb33-375"><a href="#cb33-375"></a>  )</span>
+<span id="cb33-376"><a href="#cb33-376"></a></span>
+<span id="cb33-377"><a href="#cb33-377"></a><span class="co"># 4. Combine maps side-by-side</span></span>
+<span id="cb33-378"><a href="#cb33-378"></a>(p_hri <span class="sc">|</span> p_inc) <span class="sc">+</span></span>
+<span id="cb33-379"><a href="#cb33-379"></a>  <span class="fu">plot_annotation</span>(</span>
+<span id="cb33-380"><a href="#cb33-380"></a>    <span class="at">title =</span> <span class="st">"Redlining Legacy &amp; Contemporary Income in Atlanta, GA"</span>,</span>
+<span id="cb33-381"><a href="#cb33-381"></a>    <span class="at">caption =</span> <span class="st">"Source: tract_HRI_sf | Grey tracts indicate missing HRI scores or zero households"</span></span>
+<span id="cb33-382"><a href="#cb33-382"></a>  )</span>
+<span id="cb33-383"><a href="#cb33-383"></a></span>
+<span id="cb33-384"><a href="#cb33-384"></a><span class="co">#ggsave("../figures/MI_HRI_COMP_tract_geo.png")</span></span>
+<span id="cb33-385"><a href="#cb33-385"></a><span class="in">```</span></span>
+<span id="cb33-386"><a href="#cb33-386"></a></span>
 <span id="cb33-387"><a href="#cb33-387"></a></span>
-<span id="cb33-388"><a href="#cb33-388"></a></span>
-<span id="cb33-391"><a href="#cb33-391"></a><span class="in">```{r}</span></span>
-<span id="cb33-392"><a href="#cb33-392"></a><span class="co"># --- A. Global Moran's I for Mean Household Income ---</span></span>
-<span id="cb33-393"><a href="#cb33-393"></a>inc_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
-<span id="cb33-394"><a href="#cb33-394"></a></span>
-<span id="cb33-395"><a href="#cb33-395"></a><span class="co"># Build Queen contiguity neighbors and row-standardized spatial weights (style = "W")</span></span>
-<span id="cb33-396"><a href="#cb33-396"></a>nb_inc <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(inc_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-397"><a href="#cb33-397"></a>lw_inc <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_inc, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-398"><a href="#cb33-398"></a></span>
-<span id="cb33-399"><a href="#cb33-399"></a><span class="co"># Run Global Moran's I test (analytical &amp; Monte Carlo permutation)</span></span>
-<span id="cb33-400"><a href="#cb33-400"></a>moran_inc <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-401"><a href="#cb33-401"></a><span class="fu">print</span>(moran_inc)</span>
-<span id="cb33-402"><a href="#cb33-402"></a></span>
-<span id="cb33-403"><a href="#cb33-403"></a><span class="co"># Optional: 999-simulation permutation test (robust to skewed income distributions)</span></span>
-<span id="cb33-404"><a href="#cb33-404"></a>moran_inc_mc <span class="ot">&lt;-</span> <span class="fu">moran.mc</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">nsim =</span> <span class="dv">999</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-405"><a href="#cb33-405"></a><span class="fu">print</span>(moran_inc_mc)</span>
-<span id="cb33-406"><a href="#cb33-406"></a></span>
-<span id="cb33-407"><a href="#cb33-407"></a><span class="co"># --- B. Global Moran's I for HRI2020 ---</span></span>
-<span id="cb33-408"><a href="#cb33-408"></a><span class="co"># Many suburban Fulton County tracts lack HOLC redlining grades (HRI2020 is NA)</span></span>
-<span id="cb33-409"><a href="#cb33-409"></a>hri_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020))</span>
-<span id="cb33-410"><a href="#cb33-410"></a></span>
-<span id="cb33-411"><a href="#cb33-411"></a>nb_hri <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(hri_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-412"><a href="#cb33-412"></a>lw_hri <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_hri, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-413"><a href="#cb33-413"></a></span>
-<span id="cb33-414"><a href="#cb33-414"></a>moran_hri <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(hri_valid<span class="sc">$</span>HRI2020, lw_hri, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-415"><a href="#cb33-415"></a><span class="fu">print</span>(moran_hri)</span>
-<span id="cb33-416"><a href="#cb33-416"></a></span>
-<span id="cb33-417"><a href="#cb33-417"></a><span class="co"># --- C. Bivariate Correlation Between HRI2020 and Mean Income ---</span></span>
-<span id="cb33-418"><a href="#cb33-418"></a>both_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020), <span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
-<span id="cb33-419"><a href="#cb33-419"></a><span class="fu">cor.test</span>(both_valid<span class="sc">$</span>HRI2020, both_valid<span class="sc">$</span>mean_inc, <span class="at">method =</span> <span class="st">"spearman"</span>)</span>
-<span id="cb33-420"><a href="#cb33-420"></a><span class="in">```</span></span>
+<span id="cb33-390"><a href="#cb33-390"></a><span class="in">```{r}</span></span>
+<span id="cb33-391"><a href="#cb33-391"></a><span class="co"># --- A. Global Moran's I for Mean Household Income ---</span></span>
+<span id="cb33-392"><a href="#cb33-392"></a>inc_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
+<span id="cb33-393"><a href="#cb33-393"></a></span>
+<span id="cb33-394"><a href="#cb33-394"></a><span class="co"># Build Queen contiguity neighbors and row-standardized spatial weights (style = "W")</span></span>
+<span id="cb33-395"><a href="#cb33-395"></a>nb_inc <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(inc_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-396"><a href="#cb33-396"></a>lw_inc <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_inc, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-397"><a href="#cb33-397"></a></span>
+<span id="cb33-398"><a href="#cb33-398"></a><span class="co"># Run Global Moran's I test (analytical &amp; Monte Carlo permutation)</span></span>
+<span id="cb33-399"><a href="#cb33-399"></a>moran_inc <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-400"><a href="#cb33-400"></a><span class="fu">print</span>(moran_inc)</span>
+<span id="cb33-401"><a href="#cb33-401"></a></span>
+<span id="cb33-402"><a href="#cb33-402"></a><span class="co"># Optional: 999-simulation permutation test (robust to skewed income distributions)</span></span>
+<span id="cb33-403"><a href="#cb33-403"></a>moran_inc_mc <span class="ot">&lt;-</span> <span class="fu">moran.mc</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">nsim =</span> <span class="dv">999</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-404"><a href="#cb33-404"></a><span class="fu">print</span>(moran_inc_mc)</span>
+<span id="cb33-405"><a href="#cb33-405"></a></span>
+<span id="cb33-406"><a href="#cb33-406"></a><span class="co"># --- B. Global Moran's I for HRI2020 ---</span></span>
+<span id="cb33-407"><a href="#cb33-407"></a><span class="co"># Many suburban Fulton County tracts lack HOLC redlining grades (HRI2020 is NA)</span></span>
+<span id="cb33-408"><a href="#cb33-408"></a>hri_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020))</span>
+<span id="cb33-409"><a href="#cb33-409"></a></span>
+<span id="cb33-410"><a href="#cb33-410"></a>nb_hri <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(hri_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-411"><a href="#cb33-411"></a>lw_hri <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_hri, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-412"><a href="#cb33-412"></a></span>
+<span id="cb33-413"><a href="#cb33-413"></a>moran_hri <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(hri_valid<span class="sc">$</span>HRI2020, lw_hri, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-414"><a href="#cb33-414"></a><span class="fu">print</span>(moran_hri)</span>
+<span id="cb33-415"><a href="#cb33-415"></a></span>
+<span id="cb33-416"><a href="#cb33-416"></a><span class="co"># --- C. Bivariate Correlation Between HRI2020 and Mean Income ---</span></span>
+<span id="cb33-417"><a href="#cb33-417"></a>both_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020), <span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
+<span id="cb33-418"><a href="#cb33-418"></a><span class="fu">cor.test</span>(both_valid<span class="sc">$</span>HRI2020, both_valid<span class="sc">$</span>mean_inc, <span class="at">method =</span> <span class="st">"spearman"</span>)</span>
+<span id="cb33-419"><a href="#cb33-419"></a><span class="in">```</span></span>
+<span id="cb33-420"><a href="#cb33-420"></a></span>
 <span id="cb33-421"><a href="#cb33-421"></a></span>
-<span id="cb33-422"><a href="#cb33-422"></a></span>
-<span id="cb33-425"><a href="#cb33-425"></a><span class="in">```{r}</span></span>
-<span id="cb33-426"><a href="#cb33-426"></a><span class="co"># Calculate Local Moran's I for Mean Income</span></span>
-<span id="cb33-427"><a href="#cb33-427"></a>local_m <span class="ot">&lt;-</span> <span class="fu">localmoran</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-428"><a href="#cb33-428"></a></span>
-<span id="cb33-429"><a href="#cb33-429"></a><span class="co"># Classify tracts into LISA quadrants (significant at p &lt; 0.05)</span></span>
-<span id="cb33-430"><a href="#cb33-430"></a>inc_scaled <span class="ot">&lt;-</span> <span class="fu">scale</span>(inc_valid<span class="sc">$</span>mean_inc)[, <span class="dv">1</span>]</span>
-<span id="cb33-431"><a href="#cb33-431"></a>lag_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_inc, inc_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-432"><a href="#cb33-432"></a>p_vals     <span class="ot">&lt;-</span> local_m[, <span class="st">"Pr(z != E(Ii))"</span>]</span>
-<span id="cb33-433"><a href="#cb33-433"></a></span>
-<span id="cb33-434"><a href="#cb33-434"></a>inc_valid <span class="ot">&lt;-</span> inc_valid <span class="sc">%&gt;%</span></span>
-<span id="cb33-435"><a href="#cb33-435"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb33-436"><a href="#cb33-436"></a>    <span class="at">lisa_cluster =</span> <span class="fu">case_when</span>(</span>
-<span id="cb33-437"><a href="#cb33-437"></a>      p_vals <span class="sc">&gt;=</span> <span class="fl">0.05</span>                     <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
-<span id="cb33-438"><a href="#cb33-438"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-High (Affluent Cluster)"</span>,</span>
-<span id="cb33-439"><a href="#cb33-439"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-Low (Low-Income Cluster)"</span>,</span>
-<span id="cb33-440"><a href="#cb33-440"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-Low (High Outlier)"</span>,</span>
-<span id="cb33-441"><a href="#cb33-441"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-High (Low Outlier)"</span></span>
-<span id="cb33-442"><a href="#cb33-442"></a>    )</span>
-<span id="cb33-443"><a href="#cb33-443"></a>  )</span>
-<span id="cb33-444"><a href="#cb33-444"></a></span>
-<span id="cb33-445"><a href="#cb33-445"></a><span class="co"># Plot LISA Cluster Map</span></span>
-<span id="cb33-446"><a href="#cb33-446"></a><span class="fu">ggplot</span>(inc_valid) <span class="sc">+</span></span>
-<span id="cb33-447"><a href="#cb33-447"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> lisa_cluster), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-448"><a href="#cb33-448"></a>  <span class="fu">scale_fill_manual</span>(</span>
-<span id="cb33-449"><a href="#cb33-449"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
-<span id="cb33-450"><a href="#cb33-450"></a>      <span class="st">"High-High (Affluent Cluster)"</span>   <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
-<span id="cb33-451"><a href="#cb33-451"></a>      <span class="st">"Low-Low (Low-Income Cluster)"</span>   <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
-<span id="cb33-452"><a href="#cb33-452"></a>      <span class="st">"High-Low (High Outlier)"</span>        <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
-<span id="cb33-453"><a href="#cb33-453"></a>      <span class="st">"Low-High (Low Outlier)"</span>         <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
-<span id="cb33-454"><a href="#cb33-454"></a>      <span class="st">"Not Significant"</span>                <span class="ot">=</span> <span class="st">"grey90"</span></span>
-<span id="cb33-455"><a href="#cb33-455"></a>    ),</span>
-<span id="cb33-456"><a href="#cb33-456"></a>    <span class="at">name =</span> <span class="st">"LISA Cluster (p &lt; 0.05)"</span></span>
-<span id="cb33-457"><a href="#cb33-457"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-458"><a href="#cb33-458"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-459"><a href="#cb33-459"></a>    <span class="at">title =</span> <span class="st">"Local Moran's I (LISA) Clusters — Atlanta Mean Income"</span>,</span>
-<span id="cb33-460"><a href="#cb33-460"></a>    <span class="at">subtitle =</span> <span class="st">"Statistically significant spatial clustering of household income"</span></span>
-<span id="cb33-461"><a href="#cb33-461"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-462"><a href="#cb33-462"></a>  <span class="fu">theme_void</span>()</span>
-<span id="cb33-463"><a href="#cb33-463"></a></span>
-<span id="cb33-464"><a href="#cb33-464"></a><span class="co">#ggsave("../figures/MOR_MI_tract_geo.png")</span></span>
-<span id="cb33-465"><a href="#cb33-465"></a><span class="in">```</span></span>
+<span id="cb33-424"><a href="#cb33-424"></a><span class="in">```{r}</span></span>
+<span id="cb33-425"><a href="#cb33-425"></a><span class="co"># Calculate Local Moran's I for Mean Income</span></span>
+<span id="cb33-426"><a href="#cb33-426"></a>local_m <span class="ot">&lt;-</span> <span class="fu">localmoran</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-427"><a href="#cb33-427"></a></span>
+<span id="cb33-428"><a href="#cb33-428"></a><span class="co"># Classify tracts into LISA quadrants (significant at p &lt; 0.05)</span></span>
+<span id="cb33-429"><a href="#cb33-429"></a>inc_scaled <span class="ot">&lt;-</span> <span class="fu">scale</span>(inc_valid<span class="sc">$</span>mean_inc)[, <span class="dv">1</span>]</span>
+<span id="cb33-430"><a href="#cb33-430"></a>lag_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_inc, inc_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-431"><a href="#cb33-431"></a>p_vals     <span class="ot">&lt;-</span> local_m[, <span class="st">"Pr(z != E(Ii))"</span>]</span>
+<span id="cb33-432"><a href="#cb33-432"></a></span>
+<span id="cb33-433"><a href="#cb33-433"></a>inc_valid <span class="ot">&lt;-</span> inc_valid <span class="sc">%&gt;%</span></span>
+<span id="cb33-434"><a href="#cb33-434"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb33-435"><a href="#cb33-435"></a>    <span class="at">lisa_cluster =</span> <span class="fu">case_when</span>(</span>
+<span id="cb33-436"><a href="#cb33-436"></a>      p_vals <span class="sc">&gt;=</span> <span class="fl">0.05</span>                     <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
+<span id="cb33-437"><a href="#cb33-437"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-High (Affluent Cluster)"</span>,</span>
+<span id="cb33-438"><a href="#cb33-438"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-Low (Low-Income Cluster)"</span>,</span>
+<span id="cb33-439"><a href="#cb33-439"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-Low (High Outlier)"</span>,</span>
+<span id="cb33-440"><a href="#cb33-440"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-High (Low Outlier)"</span></span>
+<span id="cb33-441"><a href="#cb33-441"></a>    )</span>
+<span id="cb33-442"><a href="#cb33-442"></a>  )</span>
+<span id="cb33-443"><a href="#cb33-443"></a></span>
+<span id="cb33-444"><a href="#cb33-444"></a><span class="co"># Plot LISA Cluster Map</span></span>
+<span id="cb33-445"><a href="#cb33-445"></a><span class="fu">ggplot</span>(inc_valid) <span class="sc">+</span></span>
+<span id="cb33-446"><a href="#cb33-446"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> lisa_cluster), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-447"><a href="#cb33-447"></a>  <span class="fu">scale_fill_manual</span>(</span>
+<span id="cb33-448"><a href="#cb33-448"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
+<span id="cb33-449"><a href="#cb33-449"></a>      <span class="st">"High-High (Affluent Cluster)"</span>   <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
+<span id="cb33-450"><a href="#cb33-450"></a>      <span class="st">"Low-Low (Low-Income Cluster)"</span>   <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
+<span id="cb33-451"><a href="#cb33-451"></a>      <span class="st">"High-Low (High Outlier)"</span>        <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
+<span id="cb33-452"><a href="#cb33-452"></a>      <span class="st">"Low-High (Low Outlier)"</span>         <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
+<span id="cb33-453"><a href="#cb33-453"></a>      <span class="st">"Not Significant"</span>                <span class="ot">=</span> <span class="st">"grey90"</span></span>
+<span id="cb33-454"><a href="#cb33-454"></a>    ),</span>
+<span id="cb33-455"><a href="#cb33-455"></a>    <span class="at">name =</span> <span class="st">"LISA Cluster (p &lt; 0.05)"</span></span>
+<span id="cb33-456"><a href="#cb33-456"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-457"><a href="#cb33-457"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-458"><a href="#cb33-458"></a>    <span class="at">title =</span> <span class="st">"Local Moran's I (LISA) Clusters — Atlanta Mean Income"</span>,</span>
+<span id="cb33-459"><a href="#cb33-459"></a>    <span class="at">subtitle =</span> <span class="st">"Statistically significant spatial clustering of household income"</span></span>
+<span id="cb33-460"><a href="#cb33-460"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-461"><a href="#cb33-461"></a>  <span class="fu">theme_void</span>()</span>
+<span id="cb33-462"><a href="#cb33-462"></a></span>
+<span id="cb33-463"><a href="#cb33-463"></a><span class="co">#ggsave("../figures/MOR_MI_tract_geo.png")</span></span>
+<span id="cb33-464"><a href="#cb33-464"></a><span class="in">```</span></span>
+<span id="cb33-465"><a href="#cb33-465"></a></span>
 <span id="cb33-466"><a href="#cb33-466"></a></span>
-<span id="cb33-467"><a href="#cb33-467"></a></span>
-<span id="cb33-470"><a href="#cb33-470"></a><span class="in">```{r}</span></span>
-<span id="cb33-471"><a href="#cb33-471"></a><span class="co"># --- A. Global Moran's I for Mean Household Income ---</span></span>
-<span id="cb33-472"><a href="#cb33-472"></a>inc_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
-<span id="cb33-473"><a href="#cb33-473"></a></span>
-<span id="cb33-474"><a href="#cb33-474"></a><span class="co"># Build Queen contiguity neighbors and row-standardized spatial weights (style = "W")</span></span>
-<span id="cb33-475"><a href="#cb33-475"></a>nb_inc <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(inc_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-476"><a href="#cb33-476"></a>lw_inc <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_inc, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-477"><a href="#cb33-477"></a></span>
-<span id="cb33-478"><a href="#cb33-478"></a><span class="co"># Run Global Moran's I test (analytical &amp; Monte Carlo permutation)</span></span>
-<span id="cb33-479"><a href="#cb33-479"></a>moran_inc <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-480"><a href="#cb33-480"></a><span class="fu">print</span>(moran_inc)</span>
-<span id="cb33-481"><a href="#cb33-481"></a></span>
-<span id="cb33-482"><a href="#cb33-482"></a><span class="co"># Optional: 999-simulation permutation test (robust to skewed income distributions)</span></span>
-<span id="cb33-483"><a href="#cb33-483"></a>moran_inc_mc <span class="ot">&lt;-</span> <span class="fu">moran.mc</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">nsim =</span> <span class="dv">999</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-484"><a href="#cb33-484"></a><span class="fu">print</span>(moran_inc_mc)</span>
-<span id="cb33-485"><a href="#cb33-485"></a></span>
-<span id="cb33-486"><a href="#cb33-486"></a><span class="co"># --- B. Global Moran's I for HRI2020 ---</span></span>
-<span id="cb33-487"><a href="#cb33-487"></a><span class="co"># Many suburban Fulton County tracts lack HOLC redlining grades (HRI2020 is NA)</span></span>
-<span id="cb33-488"><a href="#cb33-488"></a>hri_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020))</span>
-<span id="cb33-489"><a href="#cb33-489"></a></span>
-<span id="cb33-490"><a href="#cb33-490"></a>nb_hri <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(hri_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-491"><a href="#cb33-491"></a>lw_hri <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_hri, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-492"><a href="#cb33-492"></a></span>
-<span id="cb33-493"><a href="#cb33-493"></a>moran_hri <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(hri_valid<span class="sc">$</span>HRI2020, lw_hri, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-494"><a href="#cb33-494"></a><span class="fu">print</span>(moran_hri)</span>
-<span id="cb33-495"><a href="#cb33-495"></a></span>
-<span id="cb33-496"><a href="#cb33-496"></a><span class="co"># --- C. Bivariate Correlation Between HRI2020 and Mean Income ---</span></span>
-<span id="cb33-497"><a href="#cb33-497"></a>both_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020), <span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
-<span id="cb33-498"><a href="#cb33-498"></a><span class="fu">cor.test</span>(both_valid<span class="sc">$</span>HRI2020, both_valid<span class="sc">$</span>mean_inc, <span class="at">method =</span> <span class="st">"spearman"</span>)</span>
-<span id="cb33-499"><a href="#cb33-499"></a><span class="in">```</span></span>
+<span id="cb33-469"><a href="#cb33-469"></a><span class="in">```{r}</span></span>
+<span id="cb33-470"><a href="#cb33-470"></a><span class="co"># --- A. Global Moran's I for Mean Household Income ---</span></span>
+<span id="cb33-471"><a href="#cb33-471"></a>inc_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
+<span id="cb33-472"><a href="#cb33-472"></a></span>
+<span id="cb33-473"><a href="#cb33-473"></a><span class="co"># Build Queen contiguity neighbors and row-standardized spatial weights (style = "W")</span></span>
+<span id="cb33-474"><a href="#cb33-474"></a>nb_inc <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(inc_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-475"><a href="#cb33-475"></a>lw_inc <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_inc, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-476"><a href="#cb33-476"></a></span>
+<span id="cb33-477"><a href="#cb33-477"></a><span class="co"># Run Global Moran's I test (analytical &amp; Monte Carlo permutation)</span></span>
+<span id="cb33-478"><a href="#cb33-478"></a>moran_inc <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-479"><a href="#cb33-479"></a><span class="fu">print</span>(moran_inc)</span>
+<span id="cb33-480"><a href="#cb33-480"></a></span>
+<span id="cb33-481"><a href="#cb33-481"></a><span class="co"># Optional: 999-simulation permutation test (robust to skewed income distributions)</span></span>
+<span id="cb33-482"><a href="#cb33-482"></a>moran_inc_mc <span class="ot">&lt;-</span> <span class="fu">moran.mc</span>(inc_valid<span class="sc">$</span>mean_inc, lw_inc, <span class="at">nsim =</span> <span class="dv">999</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-483"><a href="#cb33-483"></a><span class="fu">print</span>(moran_inc_mc)</span>
+<span id="cb33-484"><a href="#cb33-484"></a></span>
+<span id="cb33-485"><a href="#cb33-485"></a><span class="co"># --- B. Global Moran's I for HRI2020 ---</span></span>
+<span id="cb33-486"><a href="#cb33-486"></a><span class="co"># Many suburban Fulton County tracts lack HOLC redlining grades (HRI2020 is NA)</span></span>
+<span id="cb33-487"><a href="#cb33-487"></a>hri_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020))</span>
+<span id="cb33-488"><a href="#cb33-488"></a></span>
+<span id="cb33-489"><a href="#cb33-489"></a>nb_hri <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(hri_valid, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-490"><a href="#cb33-490"></a>lw_hri <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_hri, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-491"><a href="#cb33-491"></a></span>
+<span id="cb33-492"><a href="#cb33-492"></a>moran_hri <span class="ot">&lt;-</span> <span class="fu">moran.test</span>(hri_valid<span class="sc">$</span>HRI2020, lw_hri, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-493"><a href="#cb33-493"></a><span class="fu">print</span>(moran_hri)</span>
+<span id="cb33-494"><a href="#cb33-494"></a></span>
+<span id="cb33-495"><a href="#cb33-495"></a><span class="co"># --- C. Bivariate Correlation Between HRI2020 and Mean Income ---</span></span>
+<span id="cb33-496"><a href="#cb33-496"></a>both_valid <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020), <span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
+<span id="cb33-497"><a href="#cb33-497"></a><span class="fu">cor.test</span>(both_valid<span class="sc">$</span>HRI2020, both_valid<span class="sc">$</span>mean_inc, <span class="at">method =</span> <span class="st">"spearman"</span>)</span>
+<span id="cb33-498"><a href="#cb33-498"></a><span class="in">```</span></span>
+<span id="cb33-499"><a href="#cb33-499"></a></span>
 <span id="cb33-500"><a href="#cb33-500"></a></span>
-<span id="cb33-501"><a href="#cb33-501"></a></span>
-<span id="cb33-504"><a href="#cb33-504"></a><span class="in">```{r}</span></span>
-<span id="cb33-505"><a href="#cb33-505"></a><span class="co"># Calculate Local Moran's I for HRI</span></span>
-<span id="cb33-506"><a href="#cb33-506"></a>local_m <span class="ot">&lt;-</span> <span class="fu">localmoran</span>(hri_valid<span class="sc">$</span>HRI2020, lw_hri, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-507"><a href="#cb33-507"></a></span>
-<span id="cb33-508"><a href="#cb33-508"></a><span class="co"># Classify tracts into LISA quadrants (significant at p &lt; 0.05)</span></span>
-<span id="cb33-509"><a href="#cb33-509"></a>hri_scaled <span class="ot">&lt;-</span> <span class="fu">scale</span>(hri_valid<span class="sc">$</span>HRI2020)[, <span class="dv">1</span>]</span>
-<span id="cb33-510"><a href="#cb33-510"></a>lag_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_hri, hri_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-511"><a href="#cb33-511"></a>p_vals     <span class="ot">&lt;-</span> local_m[, <span class="st">"Pr(z != E(Ii))"</span>]</span>
-<span id="cb33-512"><a href="#cb33-512"></a></span>
-<span id="cb33-513"><a href="#cb33-513"></a>hri_valid <span class="ot">&lt;-</span> hri_valid <span class="sc">%&gt;%</span></span>
-<span id="cb33-514"><a href="#cb33-514"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb33-515"><a href="#cb33-515"></a>    <span class="at">lisa_cluster =</span> <span class="fu">case_when</span>(</span>
-<span id="cb33-516"><a href="#cb33-516"></a>      p_vals <span class="sc">&gt;=</span> <span class="fl">0.05</span>                     <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
-<span id="cb33-517"><a href="#cb33-517"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-High (High HRI Cluster)"</span>,</span>
-<span id="cb33-518"><a href="#cb33-518"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-Low (Low HRI Cluster)"</span>,</span>
-<span id="cb33-519"><a href="#cb33-519"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-Low (High Outlier)"</span>,</span>
-<span id="cb33-520"><a href="#cb33-520"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-High (Low Outlier)"</span></span>
-<span id="cb33-521"><a href="#cb33-521"></a>    )</span>
-<span id="cb33-522"><a href="#cb33-522"></a>  )</span>
-<span id="cb33-523"><a href="#cb33-523"></a></span>
-<span id="cb33-524"><a href="#cb33-524"></a><span class="co"># Plot LISA Cluster Map</span></span>
-<span id="cb33-525"><a href="#cb33-525"></a><span class="fu">ggplot</span>(hri_valid) <span class="sc">+</span></span>
-<span id="cb33-526"><a href="#cb33-526"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> lisa_cluster), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-527"><a href="#cb33-527"></a>  <span class="fu">scale_fill_manual</span>(</span>
-<span id="cb33-528"><a href="#cb33-528"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
-<span id="cb33-529"><a href="#cb33-529"></a>      <span class="st">"High-High (High HRI Cluster)"</span>   <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
-<span id="cb33-530"><a href="#cb33-530"></a>      <span class="st">"Low-Low (Low HRI Cluster)"</span>     <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
-<span id="cb33-531"><a href="#cb33-531"></a>      <span class="st">"High-Low (High Outlier)"</span>        <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
-<span id="cb33-532"><a href="#cb33-532"></a>      <span class="st">"Low-High (Low Outlier)"</span>         <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
-<span id="cb33-533"><a href="#cb33-533"></a>      <span class="st">"Not Significant"</span>                <span class="ot">=</span> <span class="st">"grey90"</span></span>
-<span id="cb33-534"><a href="#cb33-534"></a>    ),</span>
-<span id="cb33-535"><a href="#cb33-535"></a>    <span class="at">name =</span> <span class="st">"LISA Cluster (p &lt; 0.05)"</span></span>
-<span id="cb33-536"><a href="#cb33-536"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-537"><a href="#cb33-537"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-538"><a href="#cb33-538"></a>    <span class="at">title =</span> <span class="st">"Local Moran's I (LISA) Clusters — HRI 2020"</span>,</span>
-<span id="cb33-539"><a href="#cb33-539"></a>    <span class="at">subtitle =</span> <span class="st">"Statistically significant spatial clustering of Historical Redlining Index"</span></span>
-<span id="cb33-540"><a href="#cb33-540"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-541"><a href="#cb33-541"></a>  <span class="fu">theme_void</span>()</span>
-<span id="cb33-542"><a href="#cb33-542"></a></span>
-<span id="cb33-543"><a href="#cb33-543"></a><span class="co">#ggsave("../figures/MOR_HRI_tract_geo.png")</span></span>
-<span id="cb33-544"><a href="#cb33-544"></a><span class="in">```</span></span>
-<span id="cb33-545"><a href="#cb33-545"></a><span class="fu">## Bivariate Moran's I Clusters --- HRI vs Income</span></span>
+<span id="cb33-503"><a href="#cb33-503"></a><span class="in">```{r}</span></span>
+<span id="cb33-504"><a href="#cb33-504"></a><span class="co"># Calculate Local Moran's I for HRI</span></span>
+<span id="cb33-505"><a href="#cb33-505"></a>local_m <span class="ot">&lt;-</span> <span class="fu">localmoran</span>(hri_valid<span class="sc">$</span>HRI2020, lw_hri, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-506"><a href="#cb33-506"></a></span>
+<span id="cb33-507"><a href="#cb33-507"></a><span class="co"># Classify tracts into LISA quadrants (significant at p &lt; 0.05)</span></span>
+<span id="cb33-508"><a href="#cb33-508"></a>hri_scaled <span class="ot">&lt;-</span> <span class="fu">scale</span>(hri_valid<span class="sc">$</span>HRI2020)[, <span class="dv">1</span>]</span>
+<span id="cb33-509"><a href="#cb33-509"></a>lag_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_hri, hri_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-510"><a href="#cb33-510"></a>p_vals     <span class="ot">&lt;-</span> local_m[, <span class="st">"Pr(z != E(Ii))"</span>]</span>
+<span id="cb33-511"><a href="#cb33-511"></a></span>
+<span id="cb33-512"><a href="#cb33-512"></a>hri_valid <span class="ot">&lt;-</span> hri_valid <span class="sc">%&gt;%</span></span>
+<span id="cb33-513"><a href="#cb33-513"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb33-514"><a href="#cb33-514"></a>    <span class="at">lisa_cluster =</span> <span class="fu">case_when</span>(</span>
+<span id="cb33-515"><a href="#cb33-515"></a>      p_vals <span class="sc">&gt;=</span> <span class="fl">0.05</span>                     <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
+<span id="cb33-516"><a href="#cb33-516"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-High (High HRI Cluster)"</span>,</span>
+<span id="cb33-517"><a href="#cb33-517"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-Low (Low HRI Cluster)"</span>,</span>
+<span id="cb33-518"><a href="#cb33-518"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&lt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"High-Low (High Outlier)"</span>,</span>
+<span id="cb33-519"><a href="#cb33-519"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_scaled <span class="sc">&gt;</span> <span class="dv">0</span>    <span class="sc">~</span> <span class="st">"Low-High (Low Outlier)"</span></span>
+<span id="cb33-520"><a href="#cb33-520"></a>    )</span>
+<span id="cb33-521"><a href="#cb33-521"></a>  )</span>
+<span id="cb33-522"><a href="#cb33-522"></a></span>
+<span id="cb33-523"><a href="#cb33-523"></a><span class="co"># Plot LISA Cluster Map</span></span>
+<span id="cb33-524"><a href="#cb33-524"></a><span class="fu">ggplot</span>(hri_valid) <span class="sc">+</span></span>
+<span id="cb33-525"><a href="#cb33-525"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> lisa_cluster), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-526"><a href="#cb33-526"></a>  <span class="fu">scale_fill_manual</span>(</span>
+<span id="cb33-527"><a href="#cb33-527"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
+<span id="cb33-528"><a href="#cb33-528"></a>      <span class="st">"High-High (High HRI Cluster)"</span>   <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
+<span id="cb33-529"><a href="#cb33-529"></a>      <span class="st">"Low-Low (Low HRI Cluster)"</span>     <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
+<span id="cb33-530"><a href="#cb33-530"></a>      <span class="st">"High-Low (High Outlier)"</span>        <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
+<span id="cb33-531"><a href="#cb33-531"></a>      <span class="st">"Low-High (Low Outlier)"</span>         <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
+<span id="cb33-532"><a href="#cb33-532"></a>      <span class="st">"Not Significant"</span>                <span class="ot">=</span> <span class="st">"grey90"</span></span>
+<span id="cb33-533"><a href="#cb33-533"></a>    ),</span>
+<span id="cb33-534"><a href="#cb33-534"></a>    <span class="at">name =</span> <span class="st">"LISA Cluster (p &lt; 0.05)"</span></span>
+<span id="cb33-535"><a href="#cb33-535"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-536"><a href="#cb33-536"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-537"><a href="#cb33-537"></a>    <span class="at">title =</span> <span class="st">"Local Moran's I (LISA) Clusters — HRI 2020"</span>,</span>
+<span id="cb33-538"><a href="#cb33-538"></a>    <span class="at">subtitle =</span> <span class="st">"Statistically significant spatial clustering of Historical Redlining Index"</span></span>
+<span id="cb33-539"><a href="#cb33-539"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-540"><a href="#cb33-540"></a>  <span class="fu">theme_void</span>()</span>
+<span id="cb33-541"><a href="#cb33-541"></a></span>
+<span id="cb33-542"><a href="#cb33-542"></a><span class="co">#ggsave("../figures/MOR_HRI_tract_geo.png")</span></span>
+<span id="cb33-543"><a href="#cb33-543"></a><span class="in">```</span></span>
+<span id="cb33-544"><a href="#cb33-544"></a><span class="fu">## Bivariate Moran's I Clusters --- HRI vs Income</span></span>
+<span id="cb33-545"><a href="#cb33-545"></a></span>
 <span id="cb33-546"><a href="#cb33-546"></a></span>
-<span id="cb33-547"><a href="#cb33-547"></a></span>
-<span id="cb33-550"><a href="#cb33-550"></a><span class="in">```{r}</span></span>
-<span id="cb33-551"><a href="#cb33-551"></a><span class="co"># 1. Filter to complete cases for spatial weights &amp; Moran's I calculation</span></span>
-<span id="cb33-552"><a href="#cb33-552"></a>biv_data <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span></span>
-<span id="cb33-553"><a href="#cb33-553"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020), <span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
-<span id="cb33-554"><a href="#cb33-554"></a></span>
-<span id="cb33-555"><a href="#cb33-555"></a>nb_biv <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(biv_data, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-556"><a href="#cb33-556"></a>lw_biv <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_biv, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-557"><a href="#cb33-557"></a></span>
-<span id="cb33-558"><a href="#cb33-558"></a><span class="co"># ==============================================================================</span></span>
-<span id="cb33-559"><a href="#cb33-559"></a><span class="co"># MAP 1: HRI 2020 (Focal) vs. Neighboring Mean Income (Lagged)</span></span>
-<span id="cb33-560"><a href="#cb33-560"></a><span class="co"># ==============================================================================</span></span>
-<span id="cb33-561"><a href="#cb33-561"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb33-562"><a href="#cb33-562"></a>local_bv_1 <span class="ot">&lt;-</span> <span class="fu">localmoran_bv</span>(</span>
-<span id="cb33-563"><a href="#cb33-563"></a>  <span class="at">x           =</span> biv_data<span class="sc">$</span>HRI2020,</span>
-<span id="cb33-564"><a href="#cb33-564"></a>  <span class="at">y           =</span> biv_data<span class="sc">$</span>mean_inc,</span>
-<span id="cb33-565"><a href="#cb33-565"></a>  <span class="at">listw       =</span> lw_biv,</span>
-<span id="cb33-566"><a href="#cb33-566"></a>  <span class="at">nsim        =</span> <span class="dv">999</span>,</span>
-<span id="cb33-567"><a href="#cb33-567"></a>  <span class="at">zero.policy =</span> <span class="cn">TRUE</span></span>
-<span id="cb33-568"><a href="#cb33-568"></a>)</span>
-<span id="cb33-569"><a href="#cb33-569"></a></span>
-<span id="cb33-570"><a href="#cb33-570"></a>hri_scaled     <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">scale</span>(biv_data<span class="sc">$</span>HRI2020))</span>
-<span id="cb33-571"><a href="#cb33-571"></a>inc_scaled     <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">scale</span>(biv_data<span class="sc">$</span>mean_inc))</span>
-<span id="cb33-572"><a href="#cb33-572"></a>lag_inc_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_biv, inc_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-573"><a href="#cb33-573"></a>p_vals_1       <span class="ot">&lt;-</span> local_bv_1[, <span class="st">"Pr(folded) Sim"</span>]</span>
-<span id="cb33-574"><a href="#cb33-574"></a></span>
-<span id="cb33-575"><a href="#cb33-575"></a>biv_results_1 <span class="ot">&lt;-</span> biv_data <span class="sc">%&gt;%</span></span>
-<span id="cb33-576"><a href="#cb33-576"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb33-577"><a href="#cb33-577"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb33-578"><a href="#cb33-578"></a>    <span class="at">biv_cluster_1 =</span> <span class="fu">case_when</span>(</span>
-<span id="cb33-579"><a href="#cb33-579"></a>      p_vals_1 <span class="sc">&gt;=</span> <span class="fl">0.05</span>                    <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
-<span id="cb33-580"><a href="#cb33-580"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High HRI - High Income"</span>,</span>
-<span id="cb33-581"><a href="#cb33-581"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low HRI - Low Income"</span>,</span>
-<span id="cb33-582"><a href="#cb33-582"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High HRI - Low Income"</span>,</span>
-<span id="cb33-583"><a href="#cb33-583"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low HRI - High Income"</span></span>
-<span id="cb33-584"><a href="#cb33-584"></a>    )</span>
-<span id="cb33-585"><a href="#cb33-585"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb33-586"><a href="#cb33-586"></a>  <span class="fu">select</span>(GEOID, biv_cluster_1)</span>
-<span id="cb33-587"><a href="#cb33-587"></a></span>
-<span id="cb33-588"><a href="#cb33-588"></a><span class="co"># Join back to ALL Fulton County census tracts so the full county geometry renders</span></span>
-<span id="cb33-589"><a href="#cb33-589"></a>plot_df_1 <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span></span>
-<span id="cb33-590"><a href="#cb33-590"></a>  <span class="fu">left_join</span>(biv_results_1, <span class="at">by =</span> <span class="st">"GEOID"</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb33-591"><a href="#cb33-591"></a>  <span class="fu">mutate</span>(<span class="at">biv_cluster_1 =</span> <span class="fu">coalesce</span>(biv_cluster_1, <span class="st">"No HRI / Missing Data"</span>))</span>
-<span id="cb33-592"><a href="#cb33-592"></a></span>
-<span id="cb33-593"><a href="#cb33-593"></a><span class="fu">ggplot</span>(plot_df_1) <span class="sc">+</span></span>
-<span id="cb33-594"><a href="#cb33-594"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> biv_cluster_1), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-595"><a href="#cb33-595"></a>  <span class="fu">scale_fill_manual</span>(</span>
-<span id="cb33-596"><a href="#cb33-596"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
-<span id="cb33-597"><a href="#cb33-597"></a>      <span class="st">"High HRI - High Income"</span> <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
-<span id="cb33-598"><a href="#cb33-598"></a>      <span class="st">"Low HRI - Low Income"</span>   <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
-<span id="cb33-599"><a href="#cb33-599"></a>      <span class="st">"High HRI - Low Income"</span>  <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
-<span id="cb33-600"><a href="#cb33-600"></a>      <span class="st">"Low HRI - High Income"</span>  <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
-<span id="cb33-601"><a href="#cb33-601"></a>      <span class="st">"Not Significant"</span>        <span class="ot">=</span> <span class="st">"grey80"</span>,</span>
-<span id="cb33-602"><a href="#cb33-602"></a>      <span class="st">"No HRI / Missing Data"</span>  <span class="ot">=</span> <span class="st">"grey95"</span></span>
-<span id="cb33-603"><a href="#cb33-603"></a>    ),</span>
-<span id="cb33-604"><a href="#cb33-604"></a>    <span class="at">name =</span> <span class="st">"Bivariate LISA (p &lt; 0.05)"</span></span>
-<span id="cb33-605"><a href="#cb33-605"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-606"><a href="#cb33-606"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-607"><a href="#cb33-607"></a>    <span class="at">title    =</span> <span class="st">"Bivariate Local Moran's I — Atlanta Census Tracts"</span>,</span>
-<span id="cb33-608"><a href="#cb33-608"></a>    <span class="at">subtitle =</span> <span class="st">"Historic Redlining Indicator (HRI 2020) vs. Neighboring Mean Income"</span></span>
-<span id="cb33-609"><a href="#cb33-609"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-610"><a href="#cb33-610"></a>  <span class="fu">theme_void</span>()</span>
-<span id="cb33-611"><a href="#cb33-611"></a></span>
-<span id="cb33-612"><a href="#cb33-612"></a><span class="co">#ggsave("../figures/MOR_BIV_HRI_MI_tract_geo_new.png")</span></span>
+<span id="cb33-549"><a href="#cb33-549"></a><span class="in">```{r}</span></span>
+<span id="cb33-550"><a href="#cb33-550"></a><span class="co"># 1. Filter to complete cases for spatial weights &amp; Moran's I calculation</span></span>
+<span id="cb33-551"><a href="#cb33-551"></a>biv_data <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span></span>
+<span id="cb33-552"><a href="#cb33-552"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(HRI2020), <span class="sc">!</span><span class="fu">is.na</span>(mean_inc))</span>
+<span id="cb33-553"><a href="#cb33-553"></a></span>
+<span id="cb33-554"><a href="#cb33-554"></a>nb_biv <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(biv_data, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-555"><a href="#cb33-555"></a>lw_biv <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb_biv, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-556"><a href="#cb33-556"></a></span>
+<span id="cb33-557"><a href="#cb33-557"></a><span class="co"># ==============================================================================</span></span>
+<span id="cb33-558"><a href="#cb33-558"></a><span class="co"># MAP 1: HRI 2020 (Focal) vs. Neighboring Mean Income (Lagged)</span></span>
+<span id="cb33-559"><a href="#cb33-559"></a><span class="co"># ==============================================================================</span></span>
+<span id="cb33-560"><a href="#cb33-560"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb33-561"><a href="#cb33-561"></a>local_bv_1 <span class="ot">&lt;-</span> <span class="fu">localmoran_bv</span>(</span>
+<span id="cb33-562"><a href="#cb33-562"></a>  <span class="at">x           =</span> biv_data<span class="sc">$</span>HRI2020,</span>
+<span id="cb33-563"><a href="#cb33-563"></a>  <span class="at">y           =</span> biv_data<span class="sc">$</span>mean_inc,</span>
+<span id="cb33-564"><a href="#cb33-564"></a>  <span class="at">listw       =</span> lw_biv,</span>
+<span id="cb33-565"><a href="#cb33-565"></a>  <span class="at">nsim        =</span> <span class="dv">999</span>,</span>
+<span id="cb33-566"><a href="#cb33-566"></a>  <span class="at">zero.policy =</span> <span class="cn">TRUE</span></span>
+<span id="cb33-567"><a href="#cb33-567"></a>)</span>
+<span id="cb33-568"><a href="#cb33-568"></a></span>
+<span id="cb33-569"><a href="#cb33-569"></a>hri_scaled     <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">scale</span>(biv_data<span class="sc">$</span>HRI2020))</span>
+<span id="cb33-570"><a href="#cb33-570"></a>inc_scaled     <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">scale</span>(biv_data<span class="sc">$</span>mean_inc))</span>
+<span id="cb33-571"><a href="#cb33-571"></a>lag_inc_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_biv, inc_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-572"><a href="#cb33-572"></a>p_vals_1       <span class="ot">&lt;-</span> local_bv_1[, <span class="st">"Pr(folded) Sim"</span>]</span>
+<span id="cb33-573"><a href="#cb33-573"></a></span>
+<span id="cb33-574"><a href="#cb33-574"></a>biv_results_1 <span class="ot">&lt;-</span> biv_data <span class="sc">%&gt;%</span></span>
+<span id="cb33-575"><a href="#cb33-575"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb33-576"><a href="#cb33-576"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb33-577"><a href="#cb33-577"></a>    <span class="at">biv_cluster_1 =</span> <span class="fu">case_when</span>(</span>
+<span id="cb33-578"><a href="#cb33-578"></a>      p_vals_1 <span class="sc">&gt;=</span> <span class="fl">0.05</span>                    <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
+<span id="cb33-579"><a href="#cb33-579"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High HRI - High Income"</span>,</span>
+<span id="cb33-580"><a href="#cb33-580"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low HRI - Low Income"</span>,</span>
+<span id="cb33-581"><a href="#cb33-581"></a>      hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High HRI - Low Income"</span>,</span>
+<span id="cb33-582"><a href="#cb33-582"></a>      hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low HRI - High Income"</span></span>
+<span id="cb33-583"><a href="#cb33-583"></a>    )</span>
+<span id="cb33-584"><a href="#cb33-584"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb33-585"><a href="#cb33-585"></a>  <span class="fu">select</span>(GEOID, biv_cluster_1)</span>
+<span id="cb33-586"><a href="#cb33-586"></a></span>
+<span id="cb33-587"><a href="#cb33-587"></a><span class="co"># Join back to ALL Fulton County census tracts so the full county geometry renders</span></span>
+<span id="cb33-588"><a href="#cb33-588"></a>plot_df_1 <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span></span>
+<span id="cb33-589"><a href="#cb33-589"></a>  <span class="fu">left_join</span>(biv_results_1, <span class="at">by =</span> <span class="st">"GEOID"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb33-590"><a href="#cb33-590"></a>  <span class="fu">mutate</span>(<span class="at">biv_cluster_1 =</span> <span class="fu">coalesce</span>(biv_cluster_1, <span class="st">"No HRI / Missing Data"</span>))</span>
+<span id="cb33-591"><a href="#cb33-591"></a></span>
+<span id="cb33-592"><a href="#cb33-592"></a><span class="fu">ggplot</span>(plot_df_1) <span class="sc">+</span></span>
+<span id="cb33-593"><a href="#cb33-593"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> biv_cluster_1), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-594"><a href="#cb33-594"></a>  <span class="fu">scale_fill_manual</span>(</span>
+<span id="cb33-595"><a href="#cb33-595"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
+<span id="cb33-596"><a href="#cb33-596"></a>      <span class="st">"High HRI - High Income"</span> <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
+<span id="cb33-597"><a href="#cb33-597"></a>      <span class="st">"Low HRI - Low Income"</span>   <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
+<span id="cb33-598"><a href="#cb33-598"></a>      <span class="st">"High HRI - Low Income"</span>  <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
+<span id="cb33-599"><a href="#cb33-599"></a>      <span class="st">"Low HRI - High Income"</span>  <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
+<span id="cb33-600"><a href="#cb33-600"></a>      <span class="st">"Not Significant"</span>        <span class="ot">=</span> <span class="st">"grey80"</span>,</span>
+<span id="cb33-601"><a href="#cb33-601"></a>      <span class="st">"No HRI / Missing Data"</span>  <span class="ot">=</span> <span class="st">"grey95"</span></span>
+<span id="cb33-602"><a href="#cb33-602"></a>    ),</span>
+<span id="cb33-603"><a href="#cb33-603"></a>    <span class="at">name =</span> <span class="st">"Bivariate LISA (p &lt; 0.05)"</span></span>
+<span id="cb33-604"><a href="#cb33-604"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-605"><a href="#cb33-605"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-606"><a href="#cb33-606"></a>    <span class="at">title    =</span> <span class="st">"Bivariate Local Moran's I — Atlanta Census Tracts"</span>,</span>
+<span id="cb33-607"><a href="#cb33-607"></a>    <span class="at">subtitle =</span> <span class="st">"Historic Redlining Indicator (HRI 2020) vs. Neighboring Mean Income"</span></span>
+<span id="cb33-608"><a href="#cb33-608"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-609"><a href="#cb33-609"></a>  <span class="fu">theme_void</span>()</span>
+<span id="cb33-610"><a href="#cb33-610"></a></span>
+<span id="cb33-611"><a href="#cb33-611"></a><span class="co">#ggsave("../figures/MOR_BIV_HRI_MI_tract_geo_new.png")</span></span>
+<span id="cb33-612"><a href="#cb33-612"></a></span>
 <span id="cb33-613"><a href="#cb33-613"></a></span>
-<span id="cb33-614"><a href="#cb33-614"></a></span>
-<span id="cb33-615"><a href="#cb33-615"></a><span class="co"># ==============================================================================</span></span>
-<span id="cb33-616"><a href="#cb33-616"></a><span class="co"># MAP 2: Mean Income (Focal) vs. Neighboring HRI 2020 (Lagged)</span></span>
-<span id="cb33-617"><a href="#cb33-617"></a><span class="co"># ==============================================================================</span></span>
-<span id="cb33-618"><a href="#cb33-618"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb33-619"><a href="#cb33-619"></a>global_bv <span class="ot">&lt;-</span> <span class="fu">moran_bv</span>(</span>
-<span id="cb33-620"><a href="#cb33-620"></a>  <span class="at">x           =</span> biv_data<span class="sc">$</span>mean_inc,</span>
-<span id="cb33-621"><a href="#cb33-621"></a>  <span class="at">y           =</span> biv_data<span class="sc">$</span>HRI2020,</span>
-<span id="cb33-622"><a href="#cb33-622"></a>  <span class="at">listw       =</span> lw_biv,</span>
-<span id="cb33-623"><a href="#cb33-623"></a>  <span class="at">nsim        =</span> <span class="dv">999</span></span>
-<span id="cb33-624"><a href="#cb33-624"></a>)</span>
-<span id="cb33-625"><a href="#cb33-625"></a></span>
-<span id="cb33-626"><a href="#cb33-626"></a>obs_I        <span class="ot">&lt;-</span> global_bv<span class="sc">$</span>t0</span>
-<span id="cb33-627"><a href="#cb33-627"></a>sim_I        <span class="ot">&lt;-</span> global_bv<span class="sc">$</span>t</span>
-<span id="cb33-628"><a href="#cb33-628"></a>p_val_global <span class="ot">&lt;-</span> (<span class="fu">sum</span>(<span class="fu">abs</span>(sim_I) <span class="sc">&gt;=</span> <span class="fu">abs</span>(obs_I)) <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">/</span> (<span class="fu">length</span>(sim_I) <span class="sc">+</span> <span class="dv">1</span>)</span>
-<span id="cb33-629"><a href="#cb33-629"></a></span>
-<span id="cb33-630"><a href="#cb33-630"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(</span>
-<span id="cb33-631"><a href="#cb33-631"></a>  <span class="st">"Global Bivariate Moran's I: %.4f (p = %.4f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
-<span id="cb33-632"><a href="#cb33-632"></a>  obs_I, p_val_global</span>
-<span id="cb33-633"><a href="#cb33-633"></a>))</span>
-<span id="cb33-634"><a href="#cb33-634"></a></span>
-<span id="cb33-635"><a href="#cb33-635"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb33-636"><a href="#cb33-636"></a>local_bv_2 <span class="ot">&lt;-</span> <span class="fu">localmoran_bv</span>(</span>
-<span id="cb33-637"><a href="#cb33-637"></a>  <span class="at">x           =</span> biv_data<span class="sc">$</span>mean_inc,</span>
-<span id="cb33-638"><a href="#cb33-638"></a>  <span class="at">y           =</span> biv_data<span class="sc">$</span>HRI2020,</span>
-<span id="cb33-639"><a href="#cb33-639"></a>  <span class="at">listw       =</span> lw_biv,</span>
-<span id="cb33-640"><a href="#cb33-640"></a>  <span class="at">nsim        =</span> <span class="dv">999</span>,</span>
-<span id="cb33-641"><a href="#cb33-641"></a>  <span class="at">zero.policy =</span> <span class="cn">TRUE</span></span>
-<span id="cb33-642"><a href="#cb33-642"></a>)</span>
-<span id="cb33-643"><a href="#cb33-643"></a></span>
-<span id="cb33-644"><a href="#cb33-644"></a>lag_hri_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_biv, hri_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-645"><a href="#cb33-645"></a>p_vals_2       <span class="ot">&lt;-</span> local_bv_2[, <span class="st">"Pr(folded) Sim"</span>]</span>
-<span id="cb33-646"><a href="#cb33-646"></a></span>
-<span id="cb33-647"><a href="#cb33-647"></a>biv_results_2 <span class="ot">&lt;-</span> biv_data <span class="sc">%&gt;%</span></span>
-<span id="cb33-648"><a href="#cb33-648"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
-<span id="cb33-649"><a href="#cb33-649"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb33-650"><a href="#cb33-650"></a>    <span class="at">biv_cluster_2 =</span> <span class="fu">case_when</span>(</span>
-<span id="cb33-651"><a href="#cb33-651"></a>      p_vals_2 <span class="sc">&gt;=</span> <span class="fl">0.05</span>                    <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
-<span id="cb33-652"><a href="#cb33-652"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High Income - High HRI"</span>,</span>
-<span id="cb33-653"><a href="#cb33-653"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low Income - Low HRI"</span>,</span>
-<span id="cb33-654"><a href="#cb33-654"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High Income - Low HRI"</span>,</span>
-<span id="cb33-655"><a href="#cb33-655"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low Income - High HRI"</span></span>
-<span id="cb33-656"><a href="#cb33-656"></a>    )</span>
-<span id="cb33-657"><a href="#cb33-657"></a>  ) <span class="sc">%&gt;%</span></span>
-<span id="cb33-658"><a href="#cb33-658"></a>  <span class="fu">select</span>(GEOID, biv_cluster_2)</span>
-<span id="cb33-659"><a href="#cb33-659"></a></span>
-<span id="cb33-660"><a href="#cb33-660"></a><span class="co"># Join back to ALL Fulton County census tracts so the full county geometry renders</span></span>
-<span id="cb33-661"><a href="#cb33-661"></a>plot_df_2 <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span></span>
-<span id="cb33-662"><a href="#cb33-662"></a>  <span class="fu">left_join</span>(biv_results_2, <span class="at">by =</span> <span class="st">"GEOID"</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb33-663"><a href="#cb33-663"></a>  <span class="fu">mutate</span>(<span class="at">biv_cluster_2 =</span> <span class="fu">coalesce</span>(biv_cluster_2, <span class="st">"No HRI / Missing Data"</span>))</span>
-<span id="cb33-664"><a href="#cb33-664"></a></span>
-<span id="cb33-665"><a href="#cb33-665"></a><span class="fu">ggplot</span>(plot_df_2) <span class="sc">+</span></span>
-<span id="cb33-666"><a href="#cb33-666"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> biv_cluster_2), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
-<span id="cb33-667"><a href="#cb33-667"></a>  <span class="fu">scale_fill_manual</span>(</span>
-<span id="cb33-668"><a href="#cb33-668"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
-<span id="cb33-669"><a href="#cb33-669"></a>      <span class="st">"High Income - High HRI"</span> <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
-<span id="cb33-670"><a href="#cb33-670"></a>      <span class="st">"Low Income - Low HRI"</span>   <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
-<span id="cb33-671"><a href="#cb33-671"></a>      <span class="st">"High Income - Low HRI"</span>  <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
-<span id="cb33-672"><a href="#cb33-672"></a>      <span class="st">"Low Income - High HRI"</span>  <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
-<span id="cb33-673"><a href="#cb33-673"></a>      <span class="st">"Not Significant"</span>        <span class="ot">=</span> <span class="st">"grey80"</span>,</span>
-<span id="cb33-674"><a href="#cb33-674"></a>      <span class="st">"No HRI / Missing Data"</span>  <span class="ot">=</span> <span class="st">"grey95"</span></span>
-<span id="cb33-675"><a href="#cb33-675"></a>    ),</span>
-<span id="cb33-676"><a href="#cb33-676"></a>    <span class="at">name =</span> <span class="st">"Bivariate LISA (p &lt; 0.05)"</span></span>
-<span id="cb33-677"><a href="#cb33-677"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-678"><a href="#cb33-678"></a>  <span class="fu">labs</span>(</span>
-<span id="cb33-679"><a href="#cb33-679"></a>    <span class="at">title    =</span> <span class="st">"Bivariate Local Moran's I — Atlanta Census Tracts"</span>,</span>
-<span id="cb33-680"><a href="#cb33-680"></a>    <span class="at">subtitle =</span> <span class="fu">sprintf</span>(</span>
-<span id="cb33-681"><a href="#cb33-681"></a>      <span class="st">"Mean Income vs. Neighboring HRI 2020 | Global I = %.3f (p = %.3f)"</span>,</span>
-<span id="cb33-682"><a href="#cb33-682"></a>      obs_I, p_val_global</span>
-<span id="cb33-683"><a href="#cb33-683"></a>    )</span>
-<span id="cb33-684"><a href="#cb33-684"></a>  ) <span class="sc">+</span></span>
-<span id="cb33-685"><a href="#cb33-685"></a>  <span class="fu">theme_void</span>()</span>
-<span id="cb33-686"><a href="#cb33-686"></a></span>
-<span id="cb33-687"><a href="#cb33-687"></a><span class="co">#ggsave("../figures/MOR_BIV_MI_HRI_tract_geo_new.png")</span></span>
-<span id="cb33-688"><a href="#cb33-688"></a><span class="in">```</span></span>
+<span id="cb33-614"><a href="#cb33-614"></a><span class="co"># ==============================================================================</span></span>
+<span id="cb33-615"><a href="#cb33-615"></a><span class="co"># MAP 2: Mean Income (Focal) vs. Neighboring HRI 2020 (Lagged)</span></span>
+<span id="cb33-616"><a href="#cb33-616"></a><span class="co"># ==============================================================================</span></span>
+<span id="cb33-617"><a href="#cb33-617"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb33-618"><a href="#cb33-618"></a>global_bv <span class="ot">&lt;-</span> <span class="fu">moran_bv</span>(</span>
+<span id="cb33-619"><a href="#cb33-619"></a>  <span class="at">x           =</span> biv_data<span class="sc">$</span>mean_inc,</span>
+<span id="cb33-620"><a href="#cb33-620"></a>  <span class="at">y           =</span> biv_data<span class="sc">$</span>HRI2020,</span>
+<span id="cb33-621"><a href="#cb33-621"></a>  <span class="at">listw       =</span> lw_biv,</span>
+<span id="cb33-622"><a href="#cb33-622"></a>  <span class="at">nsim        =</span> <span class="dv">999</span></span>
+<span id="cb33-623"><a href="#cb33-623"></a>)</span>
+<span id="cb33-624"><a href="#cb33-624"></a></span>
+<span id="cb33-625"><a href="#cb33-625"></a>obs_I        <span class="ot">&lt;-</span> global_bv<span class="sc">$</span>t0</span>
+<span id="cb33-626"><a href="#cb33-626"></a>sim_I        <span class="ot">&lt;-</span> global_bv<span class="sc">$</span>t</span>
+<span id="cb33-627"><a href="#cb33-627"></a>p_val_global <span class="ot">&lt;-</span> (<span class="fu">sum</span>(<span class="fu">abs</span>(sim_I) <span class="sc">&gt;=</span> <span class="fu">abs</span>(obs_I)) <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">/</span> (<span class="fu">length</span>(sim_I) <span class="sc">+</span> <span class="dv">1</span>)</span>
+<span id="cb33-628"><a href="#cb33-628"></a></span>
+<span id="cb33-629"><a href="#cb33-629"></a><span class="fu">cat</span>(<span class="fu">sprintf</span>(</span>
+<span id="cb33-630"><a href="#cb33-630"></a>  <span class="st">"Global Bivariate Moran's I: %.4f (p = %.4f)</span><span class="sc">\n</span><span class="st">"</span>,</span>
+<span id="cb33-631"><a href="#cb33-631"></a>  obs_I, p_val_global</span>
+<span id="cb33-632"><a href="#cb33-632"></a>))</span>
+<span id="cb33-633"><a href="#cb33-633"></a></span>
+<span id="cb33-634"><a href="#cb33-634"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb33-635"><a href="#cb33-635"></a>local_bv_2 <span class="ot">&lt;-</span> <span class="fu">localmoran_bv</span>(</span>
+<span id="cb33-636"><a href="#cb33-636"></a>  <span class="at">x           =</span> biv_data<span class="sc">$</span>mean_inc,</span>
+<span id="cb33-637"><a href="#cb33-637"></a>  <span class="at">y           =</span> biv_data<span class="sc">$</span>HRI2020,</span>
+<span id="cb33-638"><a href="#cb33-638"></a>  <span class="at">listw       =</span> lw_biv,</span>
+<span id="cb33-639"><a href="#cb33-639"></a>  <span class="at">nsim        =</span> <span class="dv">999</span>,</span>
+<span id="cb33-640"><a href="#cb33-640"></a>  <span class="at">zero.policy =</span> <span class="cn">TRUE</span></span>
+<span id="cb33-641"><a href="#cb33-641"></a>)</span>
+<span id="cb33-642"><a href="#cb33-642"></a></span>
+<span id="cb33-643"><a href="#cb33-643"></a>lag_hri_scaled <span class="ot">&lt;-</span> <span class="fu">lag.listw</span>(lw_biv, hri_scaled, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-644"><a href="#cb33-644"></a>p_vals_2       <span class="ot">&lt;-</span> local_bv_2[, <span class="st">"Pr(folded) Sim"</span>]</span>
+<span id="cb33-645"><a href="#cb33-645"></a></span>
+<span id="cb33-646"><a href="#cb33-646"></a>biv_results_2 <span class="ot">&lt;-</span> biv_data <span class="sc">%&gt;%</span></span>
+<span id="cb33-647"><a href="#cb33-647"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb33-648"><a href="#cb33-648"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb33-649"><a href="#cb33-649"></a>    <span class="at">biv_cluster_2 =</span> <span class="fu">case_when</span>(</span>
+<span id="cb33-650"><a href="#cb33-650"></a>      p_vals_2 <span class="sc">&gt;=</span> <span class="fl">0.05</span>                    <span class="sc">~</span> <span class="st">"Not Significant"</span>,</span>
+<span id="cb33-651"><a href="#cb33-651"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High Income - High HRI"</span>,</span>
+<span id="cb33-652"><a href="#cb33-652"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low Income - Low HRI"</span>,</span>
+<span id="cb33-653"><a href="#cb33-653"></a>      inc_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"High Income - Low HRI"</span>,</span>
+<span id="cb33-654"><a href="#cb33-654"></a>      inc_scaled <span class="sc">&lt;</span> <span class="dv">0</span> <span class="sc">&amp;</span> lag_hri_scaled <span class="sc">&gt;</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"Low Income - High HRI"</span></span>
+<span id="cb33-655"><a href="#cb33-655"></a>    )</span>
+<span id="cb33-656"><a href="#cb33-656"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb33-657"><a href="#cb33-657"></a>  <span class="fu">select</span>(GEOID, biv_cluster_2)</span>
+<span id="cb33-658"><a href="#cb33-658"></a></span>
+<span id="cb33-659"><a href="#cb33-659"></a><span class="co"># Join back to ALL Fulton County census tracts so the full county geometry renders</span></span>
+<span id="cb33-660"><a href="#cb33-660"></a>plot_df_2 <span class="ot">&lt;-</span> atlanta_tracts <span class="sc">%&gt;%</span></span>
+<span id="cb33-661"><a href="#cb33-661"></a>  <span class="fu">left_join</span>(biv_results_2, <span class="at">by =</span> <span class="st">"GEOID"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb33-662"><a href="#cb33-662"></a>  <span class="fu">mutate</span>(<span class="at">biv_cluster_2 =</span> <span class="fu">coalesce</span>(biv_cluster_2, <span class="st">"No HRI / Missing Data"</span>))</span>
+<span id="cb33-663"><a href="#cb33-663"></a></span>
+<span id="cb33-664"><a href="#cb33-664"></a><span class="fu">ggplot</span>(plot_df_2) <span class="sc">+</span></span>
+<span id="cb33-665"><a href="#cb33-665"></a>  <span class="fu">geom_sf</span>(<span class="fu">aes</span>(<span class="at">fill =</span> biv_cluster_2), <span class="at">color =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.15</span>) <span class="sc">+</span></span>
+<span id="cb33-666"><a href="#cb33-666"></a>  <span class="fu">scale_fill_manual</span>(</span>
+<span id="cb33-667"><a href="#cb33-667"></a>    <span class="at">values =</span> <span class="fu">c</span>(</span>
+<span id="cb33-668"><a href="#cb33-668"></a>      <span class="st">"High Income - High HRI"</span> <span class="ot">=</span> <span class="st">"#fdb863"</span>,</span>
+<span id="cb33-669"><a href="#cb33-669"></a>      <span class="st">"Low Income - Low HRI"</span>   <span class="ot">=</span> <span class="st">"#a6bddb"</span>,</span>
+<span id="cb33-670"><a href="#cb33-670"></a>      <span class="st">"High Income - Low HRI"</span>  <span class="ot">=</span> <span class="st">"#2b5c8f"</span>,</span>
+<span id="cb33-671"><a href="#cb33-671"></a>      <span class="st">"Low Income - High HRI"</span>  <span class="ot">=</span> <span class="st">"#d95f02"</span>,</span>
+<span id="cb33-672"><a href="#cb33-672"></a>      <span class="st">"Not Significant"</span>        <span class="ot">=</span> <span class="st">"grey80"</span>,</span>
+<span id="cb33-673"><a href="#cb33-673"></a>      <span class="st">"No HRI / Missing Data"</span>  <span class="ot">=</span> <span class="st">"grey95"</span></span>
+<span id="cb33-674"><a href="#cb33-674"></a>    ),</span>
+<span id="cb33-675"><a href="#cb33-675"></a>    <span class="at">name =</span> <span class="st">"Bivariate LISA (p &lt; 0.05)"</span></span>
+<span id="cb33-676"><a href="#cb33-676"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-677"><a href="#cb33-677"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-678"><a href="#cb33-678"></a>    <span class="at">title    =</span> <span class="st">"Bivariate Local Moran's I — Atlanta Census Tracts"</span>,</span>
+<span id="cb33-679"><a href="#cb33-679"></a>    <span class="at">subtitle =</span> <span class="fu">sprintf</span>(</span>
+<span id="cb33-680"><a href="#cb33-680"></a>      <span class="st">"Mean Income vs. Neighboring HRI 2020 | Global I = %.3f (p = %.3f)"</span>,</span>
+<span id="cb33-681"><a href="#cb33-681"></a>      obs_I, p_val_global</span>
+<span id="cb33-682"><a href="#cb33-682"></a>    )</span>
+<span id="cb33-683"><a href="#cb33-683"></a>  ) <span class="sc">+</span></span>
+<span id="cb33-684"><a href="#cb33-684"></a>  <span class="fu">theme_void</span>()</span>
+<span id="cb33-685"><a href="#cb33-685"></a></span>
+<span id="cb33-686"><a href="#cb33-686"></a><span class="co">#ggsave("../figures/MOR_BIV_MI_HRI_tract_geo_new.png")</span></span>
+<span id="cb33-687"><a href="#cb33-687"></a><span class="in">```</span></span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
