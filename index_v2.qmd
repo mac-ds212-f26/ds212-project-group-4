@@ -177,6 +177,7 @@ tract_all <- tracts_sf %>%
   distinct(GEOID, .keep_all = TRUE) %>%
   left_join(tract_data, by = "GEOID")
 ```
+
 ## Data Insights
 
 ### Insight 1: Historical Redling is associated with contemporary income inequality
@@ -185,12 +186,15 @@ Our analysis suggests that neighborhoods with less favorable historical redlinin
 
 The findings suggest that historical housing discrimination may have contributed to persistent geographical economic disparities.
 
+![Historical Redlining and Contemporary Household Income in Atlanta](figures/MI_HRI_COMP_tract_geo.png)
 
 ### Insight 2: Income inequality is spatially clustered
 
 Our univariate LISA analysis demonstrates that income inequality is not randomly distributed across urban areas. Instead, neighborhoods with similar economic conditions tend to cluster geographically.
 
 This finding is important because it demonstrates that economic disadvantage is not necessrily limited to individual neighborhoods. Instead, it can be concentrated across multiple neighboring communities. 
+
+![Local Moran's I Clusters of Household Income in Atlanta](figures/MOR_MI_tract_geo.png)
 
 ### Insight 3: The relationship varies across cities
 
