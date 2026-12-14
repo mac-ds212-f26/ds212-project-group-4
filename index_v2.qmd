@@ -72,9 +72,7 @@ For example, when examining household income through univariate LISA, census tra
 
 - **Low-High:** A low-income tract surrounded by high-income neighbors.
 
-High and low values are determined relative to the mean of the selected analytical sample.
-
-In our bivariate LISA analysis, we examine the spatial relationship between historical redlining scores and contemporary household income in neighboring census tracts. This allows us to investigate whether historical neighborhood classifications are associated with contemporary economic conditions across surrounding communities.
+High and low values are determined relative to the mean of the selected analytical sample. In our bivariate LISA analysis, we examine the spatial relationship between historical redlining scores and contemporary household income in neighboring census tracts. This allows us to investigate whether historical neighborhood classifications are associated with contemporary economic conditions across surrounding communities.
 
 
 
@@ -93,8 +91,6 @@ Our project combines historical geographical data with contemporary socioeconomi
 | How | Historical neighborhood surveys and residential security assessments | Household surveys and statistical estimation |
 
 ### Data Understanding
-
-Our final dataset contains 6,882 census tracts across 15 U.S. urban areas, of which 5,469 have both an HRI score and an available estimate of mean household income.
 
 The primary unit of observation in our spatial analysis is an individual census tract. In the original socioeconomic dataset, each observation represents a combination of a census tract and a demographic group.
 
@@ -116,19 +112,13 @@ Our datasets include numerical, categorical, and geographical measurements. The 
 
 Before conducting our spatial analysis, we performed several data cleaning and preparation procedures:
 
-- Standardized city names and combined Minneapolis and St. Paul into the Twin Cities.
 - Organized household income and household counts by census tract and demographic group.
 - Calculated household-weighted mean income across available racial categories.
 - Merged household income estimates and HRI scores using census tract identifiers.
 - Identified missing household income estimates and HRI scores.
-- Transformed geographical data into appropriate coordinate reference systems.
 - Constructed spatial weights based on neighboring census tracts.
-- Excluded isolated census tracts and observations with missing required measurements from relevant spatial analyses.
 
 These procedures allowed us to compare historical redlining classifications with contemporary socioeconomic conditions and examine spatial relationships across urban areas.
-
-Our project combines historical geographical data with contemporary socioeconomic data to examine the relationship between historical redlining classifications and present-day household income disparities.
-
 
 
 
@@ -214,7 +204,7 @@ Another interesting findings was that the strength of the spatial relationship b
 
 Atlanta and the Twin Cities demonstrate stronger negative associations, while St.Louis demonstrates a considerably weaker relationship.
 
-This suggests that historical redlining is not associated with contemporary economic conditions in the same wat across all cities. Differences in urban development, demographic changes, and economic opportunities could explain these variations.
+This suggests that historical redlining is not associated with contemporary economic conditions in the same way across all cities. Differences in urban development, demographic changes, and economic opportunities could explain these variations.
 
 ## Conclusions / Big Picture
 
