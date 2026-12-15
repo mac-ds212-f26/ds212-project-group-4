@@ -19,6 +19,14 @@ sf_use_s2(FALSE)
 
 # 2. Visual settings
 
+HRI_MIN <- 1
+HRI_MAX <- 4
+N_PERMUTATIONS <- 499
+GLOBAL_RANDOM_SEED <- 123
+LOCAL_RANDOM_SEED <- 1L
+MIN_TRACTS <- 6
+DEFAULT_SIGNIFICANCE_THRESHOLD <- 0.05
+
 # Basemap
 basemap_provider <- "Esri.WorldGrayCanvas"
 
@@ -255,7 +263,7 @@ build_comparison_map <- function(df, value_col, legend_title, income = FALSE) {
     prefix <- "$"
     bins <- 4
   } else {
-    domain <- c(1, 4)
+    domain <- c(HRI_MIN, HRI_MAX)
     pal <- colorNumeric(
       palette = hri_palette,
       domain = domain,
@@ -263,7 +271,7 @@ build_comparison_map <- function(df, value_col, legend_title, income = FALSE) {
     )
     value_label <- ifelse(is.na(values), "N/A", sprintf("%.2f", values))
     prefix <- ""
-    bins <- 1:4
+    bins <- HRI_MIN:HRI_MAX
   }
 
   df$fill_hex <- pal(values)
@@ -378,18 +386,30 @@ build_connected_weights <- function(sf_sub) {
   has_neighbors <- spdep::card(nb) > 0
 
   while (!all(has_neighbors)) {
-    validate(need(sum(has_neighbors) > 5, "Not enough tracts with usable neighbors (at least six required)."))
+    validate(need(sum(has_neighbors) >= MIN_TRACTS, "Not enough tracts with usable neighbors (at least six required)."))
     sf_sub <- sf_sub[has_neighbors, ]
     sf_planar <- sf_planar[has_neighbors, ]
     nb <- spdep::poly2nb(sf_planar, queen = TRUE)
     has_neighbors <- spdep::card(nb) > 0
   }
-  validate(need(nrow(sf_sub) > 5, "Not enough tracts with usable neighbors (at least six required)."))
+  validate(need(nrow(sf_sub) >= MIN_TRACTS, "Not enough tracts with usable neighbors (at least six required)."))
 
   list(
     sf = sf_sub,
     lw = spdep::nb2listw(nb, style = "W", zero.policy = FALSE)
   )
+}
+
+
+# Use the same seeded permutation test for both directions of the bivariate association.
+calculate_bivariate_moran <- function(x, y, listw) {
+  set.seed(GLOBAL_RANDOM_SEED)
+  global_bv <- moran_bv(x = x, y = y, listw = listw, nsim = N_PERMUTATIONS)
+  obs_I <- as.numeric(global_bv$t0)[1]
+  sim_I <- as.numeric(global_bv$t)
+  p_val_global <- (sum(abs(sim_I) >= abs(obs_I)) + 1) / (length(sim_I) + 1)
+
+  list(obs_I = obs_I, p_val_global = p_val_global)
 }
 
 
@@ -599,11 +619,11 @@ ui <- page_sidebar(
         "p_thresh",
         "Significance Threshold:",
         choices = c(
-          "Standard (p < 0.05)" = 0.05,
+          "Standard (p < 0.05)" = DEFAULT_SIGNIFICANCE_THRESHOLD,
           "Strict (p < 0.01)" = 0.01,
           "Broad (p < 0.10)" = 0.10
         ),
-        selected = 0.05
+        selected = DEFAULT_SIGNIFICANCE_THRESHOLD
       ),
       helpText("The threshold determines which local patterns are labeled statistically significant.")
     ),
@@ -996,7 +1016,7 @@ server <- function(input, output, session) {
 
     pal_hri <- colorNumeric(
       palette = hri_palette,
-      domain = c(1, 4),
+      domain = c(HRI_MIN, HRI_MAX),
       reverse = FALSE,
       na.color = col_missing
     )
@@ -1019,8 +1039,8 @@ server <- function(input, output, session) {
         values = df$HRI2020,
         title = "HRI (1-4)",
         missing_label = "No HRI score",
-        legend_values = c(1, 4),
-        bins = 1:4
+        legend_values = c(HRI_MIN, HRI_MAX),
+        bins = HRI_MIN:HRI_MAX
       )
   })
 
@@ -1061,7 +1081,7 @@ server <- function(input, output, session) {
   lisa_inc_data <- reactive({
     df <- city_tracts()
     inc_valid <- df %>% filter(is.finite(mean_inc))
-    validate(need(nrow(inc_valid) > 5, "Not enough valid tracts to compute spatial autocorrelation."))
+    validate(need(nrow(inc_valid) >= MIN_TRACTS, "Not enough valid tracts to compute spatial autocorrelation."))
 
     conn <- build_connected_weights(inc_valid)
     inc_valid <- conn$sf
@@ -1144,7 +1164,7 @@ server <- function(input, output, session) {
       select(GEOID, trct_nm, HRI2020) %>%
       arrange(GEOID)
     hri_valid <- df %>% filter(is.finite(HRI2020))
-    validate(need(nrow(hri_valid) > 5, "Not enough tracts with HRI scores in this city."))
+    validate(need(nrow(hri_valid) >= MIN_TRACTS, "Not enough tracts with HRI scores in this city."))
 
     conn <- build_connected_weights(hri_valid)
     hri_valid <- conn$sf
@@ -1222,7 +1242,7 @@ server <- function(input, output, session) {
   biv_lisa_data <- reactive({
     df <- city_tracts()
     biv_data <- df %>% filter(is.finite(HRI2020), is.finite(mean_inc))
-    validate(need(nrow(biv_data) > 5, "Not enough complete cases (HRI + Income) for bivariate analysis."))
+    validate(need(nrow(biv_data) >= MIN_TRACTS, "Not enough complete cases (HRI + Income) for bivariate analysis."))
 
     conn <- build_connected_weights(biv_data)
     biv_data <- conn$sf
@@ -1254,9 +1274,9 @@ server <- function(input, output, session) {
       x = biv_data$HRI2020,
       y = biv_data$mean_inc,
       listw = lw_biv,
-      nsim = 499,
+      nsim = N_PERMUTATIONS,
       alternative = "two.sided",
-      iseed = 1L,
+      iseed = LOCAL_RANDOM_SEED,
       no_repeat_in_row = TRUE,
       zero.policy = FALSE
     )
@@ -1291,24 +1311,21 @@ server <- function(input, output, session) {
       "Missing / excluded"
     )
 
-    set.seed(123)
-    global_bv <- moran_bv(
+    global_bv <- calculate_bivariate_moran(
       x = biv_data$mean_inc,
       y = biv_data$HRI2020,
-      listw = lw_biv,
-      nsim = 499
+      listw = lw_biv
     )
-    obs_I <- as.numeric(global_bv$t0)[1]
-    sim_I <- as.numeric(global_bv$t)
-    p_val_global <- (sum(abs(sim_I) >= abs(obs_I)) + 1) / (length(sim_I) + 1)
+    obs_I <- global_bv$obs_I
+    p_val_global <- global_bv$p_val_global
 
     local_bv_2 <- localmoran_bv(
       x = biv_data$mean_inc,
       y = biv_data$HRI2020,
       listw = lw_biv,
-      nsim = 499,
+      nsim = N_PERMUTATIONS,
       alternative = "two.sided",
-      iseed = 1L,
+      iseed = LOCAL_RANDOM_SEED,
       no_repeat_in_row = TRUE,
       zero.policy = FALSE
     )
@@ -1333,11 +1350,9 @@ server <- function(input, output, session) {
       left_join(biv_res_2, by = "GEOID") %>%
       mutate(biv_cluster_2 = factor(coalesce(biv_cluster_2, "Missing / excluded"), levels = levels_biv2))
 
-    set.seed(123)
-    global_bv_1 <- moran_bv(x = biv_data$HRI2020, y = biv_data$mean_inc, listw = lw_biv, nsim = 499)
-    obs_I_1 <- as.numeric(global_bv_1$t0)[1]
-    sim_I_1 <- as.numeric(global_bv_1$t)
-    p_val_global_1 <- (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) / (length(sim_I_1) + 1)
+    global_bv_1 <- calculate_bivariate_moran(x = biv_data$HRI2020, y = biv_data$mean_inc, listw = lw_biv)
+    obs_I_1 <- global_bv_1$obs_I
+    p_val_global_1 <- global_bv_1$p_val_global
 
     # Prepare focal and neighboring values in their original units
     neighbor_count <- spdep::card(lw_biv$neighbours)

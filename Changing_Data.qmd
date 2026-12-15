@@ -6,20 +6,32 @@ execute:
   eval: false
 ---
 
-## Goal
-
-Fix the combined ddata to fix the missing HRI data for Minneapolis.
-
-The following code documents the data acquisition and wrangling procedures used to address missing HRI data in the Twin Cities. These procedures are not executed during website rendering because they require external API access. The processed data are stored in the project repository and used directly in our subsequent analyses.
-
-## Pulling Census data
+## Load Packages
 
 ```{r}
+#| label: load-packages
+#| eval: false
+
 library(tidycensus)
 library(dplyr)
 library(tidyr)
 library(sf)
 library(foreign)
+library(tigris)
+library(ggplot2)
+```
+
+## Goal
+
+Address missing historical redlining scores in the Twin Cities.
+
+The following code documents the data acquisition and wrangling procedures used to address missing HRI data in the Twin Cities. These procedures are not executed during website rendering because they require external API access. The processed data are stored in the project repository and used directly in our subsequent analyses.
+
+## Define Census Variables and Geographic Coverage
+
+```{r}
+#| label: define-census-variables
+#| eval: false
 
 census_key <- Sys.getenv("CENSUS_API_KEY")
 
@@ -49,8 +61,8 @@ for (code in names(races)) {
   )
 }
 
-target_states <- c("GA", "MN", "MI", "MO", "LA", "PA")
-target_fips <- c(
+TARGET_STATES <- c("GA", "MN", "MI", "MO", "LA", "PA")
+TARGET_FIPS <- c(
   "13121", # Fulton County, GA (Atlanta)
   "27053", # Hennepin County, MN (Minneapolis)
   "27123", # Ramsey County, MN (St. Paul)
@@ -60,19 +72,38 @@ target_fips <- c(
   "42003"  # Allegheny County, PA (Pittsburgh)
 )
 
+ACS_YEAR <- 2024
+HRI_YEAR <- 2020
+HRI_MIN <- 1
+HRI_MAX <- 4
+```
+
+## Retrieve Census Data
+
+```{r}
+#| label: retrieve-census-data
+#| eval: false
+
 # 2. Pull Tract-Level Data with Geometry
 tract_raw <- get_acs(
   geography = "tract",
   variables = vars_to_pull,
-  state = target_states,
-  year = 2024,
+  state = TARGET_STATES,
+  year = ACS_YEAR,
   survey = "acs5",
   output = "wide",
   key = census_key,
   geometry = TRUE
 ) %>%
   mutate(GEOID = trimws(as.character(GEOID))) %>%
-  filter(substr(GEOID, 1, 5) %in% target_fips)
+  filter(substr(GEOID, 1, 5) %in% TARGET_FIPS)
+```
+
+## Prepare Household Income Data
+
+```{r}
+#| label: prepare-household-income
+#| eval: false
 
 # Separate geometry so tidyr pivoting runs cleanly on a plain tibble
 tract_geom <- tract_raw %>%
@@ -116,6 +147,13 @@ tract_clean <- tract_raw %>%
     median_income = median,
     mean_income
   )
+```
+
+## Restore Tract Boundaries
+
+```{r}
+#| label: restore-geometry
+#| eval: false
 
 # 4. Re-attach geometry and save raw shapefile
 tract_clean_sf <- tract_geom %>%
@@ -124,10 +162,11 @@ tract_clean_sf <- tract_geom %>%
 #write_sf(tract_clean_sf, "../data/raw/clean_income_data_twincities.shp", delete_layer = TRUE)
 ```
 
-## Adding HRI data
+## Import and Prepare Historical Redlining Data
 
 ```{r}
-library(tigris)
+#| label: prepare-hri-data
+#| eval: false
 
 options(tigris_use_cache = TRUE)
 sf_use_s2(FALSE)
@@ -152,10 +191,24 @@ historical_redlining_indicator <- read.dbf("data/raw/HRS2020B.dbf", as.is = TRUE
     HRI2020  = ifelse(is.nan(HRI2020), NA_real_, HRI2020),
     RHRI2020 = ifelse(is.nan(RHRI2020), NA_real_, RHRI2020)
   )
+```
+
+## Merge Historical Redlining Data
+
+```{r}
+#| label: merge-hri-data
+#| eval: false
 
 # Direct GEOID join
 tract_HRI_sf <- income_data_sf |>
   left_join(historical_redlining_indicator, by = "GEOID")
+```
+
+## Address Missing Historical Redlining Scores
+
+```{r}
+#| label: spatial-fallback
+#| eval: false
 
 # Spatial fallback for any 2024 Minneapolis/metro tracts whose GEOID changed since 2020:
 # Match tract interior points to 2020 Census tract polygons joined with HRI2020
@@ -166,7 +219,7 @@ missing_geoids <- tract_HRI_sf %>%
   pull(GEOID)
 
 if (length(missing_geoids) > 0) {
-  tracts_2020_mn <- tracts(state = "MN", county = c("053", "123"), year = 2020, cb = TRUE) %>%
+  tracts_2020_mn <- tracts(state = "MN", county = c("053", "123"), year = HRI_YEAR, cb = TRUE) %>%
     mutate(GEOID20 = trimws(as.character(GEOID))) %>%
     inner_join(historical_redlining_indicator, by = c("GEOID20" = "GEOID")) %>%
     st_transform(st_crs(tract_HRI_sf)) %>%
@@ -191,6 +244,13 @@ if (length(missing_geoids) > 0) {
     ) %>%
     select(-HRI2020_2020, -RHRI2020_2020)
 }
+```
+
+## Check Historical Data Coverage in the Twin Cities
+
+```{r}
+#| label: check-hri-coverage
+#| eval: false
 
 # Verify Minneapolis (27053) & St. Paul (27123) HRI coverage before saving
 tract_HRI_sf %>%
@@ -202,27 +262,34 @@ tract_HRI_sf %>%
     tracts_with_hri = n_distinct(GEOID[!is.na(HRI2020)])
   ) %>%
   print()
+```
 
+## Save Processed Data
 
+```{r}
+#| label: save-processed-data
+#| eval: false
 
 #write_sf(tract_HRI_sf, "../data/processed/tract_HRI_twincities_sf2.shp", delete_layer = TRUE)
 ```
 
-## Checking if there is HRI data for Minneapolis 
-
+## Map Historical Data Coverage
 
 ```{r}
+#| label: map-hri-coverage
+#| eval: false
+
 ggplot() +
   geom_sf(data = tract_HRI_sf %>% filter(city == "Twin Cities"), aes(fill = HRI2020), color = "white", linewidth = 0.2) +
   geom_sf(data = tract_clean_sf %>% filter(city == "Twin Cities"), fill = NA, color = "black", linewidth = 0.7) +
   scale_fill_viridis_c(
     option = "magma",
     direction = -1,
-    limits = c(1, 4),
+    limits = c(HRI_MIN, HRI_MAX),
     name = "HRI Score\n(1 = Best, 4 = Hazardous)"
   ) +
   labs(
-    title = "Historic Redlining Indicator (HRI) — Minneapolis, MN",
+    title = "Historic Redlining Indicator (HRI) — Twin Cities, MN",
     subtitle = "2020 Census Tracts overlaid with HOLC-graded areas (NANDA Study 141121)",
     caption = "Source: NANDA / ICPSR Study 141121 & U.S. Census TIGER/Line"
   ) +
@@ -233,6 +300,3 @@ ggplot() +
     legend.position = "right"
   )
 ```
-
-
-

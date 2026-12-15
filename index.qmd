@@ -10,11 +10,41 @@ format:
     code-tools: false
 ---
 
+<!-- Load the packages needed for data preparation, mapping, and analysis. -->
+
+```{r}
+#| label: load-packages
+#| include: false
+
+library(tidyverse)
+library(sf)
+library(spdep)
+library(leaflet)
+library(knitr)
+library(scales)
+library(htmltools)
+```
+
+<!-- Define fixed settings used in the analysis. -->
+
+```{r}
+#| label: setup-analysis-constants
+#| include: false
+
+HRI_MIN <- 1
+HRI_MAX <- 4
+N_PERMUTATIONS <- 499
+GLOBAL_RANDOM_SEED <- 123
+LOCAL_RANDOM_SEED <- 1L
+MIN_TRACTS <- 6
+DEFAULT_SIGNIFICANCE_THRESHOLD <- 0.05
+```
+
 ## Motivation
 
-In the 1930s, the federal government's Home Owners' Loan Corporation (HOLC) assigned security grades to neighborhoods across American cities. These grades reflected economic conditions, as well as the racial makeup of the neighborhoods (Nelson, n.d.). Although racially discriminatory lending practices were prohibited under the Fair Housing Act of 1968 (Federal Reserve History, 2023),research has documented lasting consequences of historical redlining for homeownership, property values, and residential segregation (Aaronson et al., 2021).
+In the 1930s, the federal government's Home Owners' Loan Corporation (HOLC) assigned security grades to neighborhoods across American cities. These grades reflected economic conditions, as well as the racial makeup of the neighborhoods (Nelson, n.d.). Although racially discriminatory lending practices were prohibited under the Fair Housing Act of 1968 (Federal Reserve History, 2023), research has documented lasting consequences of historical redlining for homeownership, property values, and residential segregation (Aaronson et al., 2021).
 
-Our project is motivated by an interest in understanding how historical inequities are reflected in the geographical distribution of economic status in American cities today. While we initially focused on Atlanta, we subsequently expanded our analysis to 15 U.S. urban areas to examine whether similar patterns emerge across different cities.
+Our project examines how historical inequalities are reflected in the distribution of household income across American cities today. While we initially focused on Atlanta, we subsequently expanded our analysis to 15 U.S. urban areas to examine whether similar patterns emerge across different cities.
 We focus specifically on contemporary household income and its geographical distribution.
 
 Through these interactive maps and spatial visualizations, we want to make these relationships accessible to those interested in contemporary urban inequality and the persistence of historical factors which contribute to it.
@@ -40,7 +70,7 @@ To address this, we have developed three related questions to investigate:
 Redlining refers to the practice of restricting access to credit on the basis of where people live, historically disadvantaging racial and ethnic minority communities (Federal Reserve History, 2023). The HOLC maps were developed as part of broader efforts to reform property appraisal practices following the housing market crisis of the Great Depression.
 Neighborhoods were assigned one of four grades: A (Best), B (Still Desirable), C (Definitely Declining), or D (Hazardous). How much private lenders actually used these maps remains debated, but the Federal Housing Administration employed similar neighborhood assessments in its mortgage insurance policies (Aaronson et al., 2021). 
 
-An important consideration when studying redlining is separating its consequences from disparities that already existed when the maps were drawn. Aaronson et al. (2021) account for these distinctions and find that some housing-market effects were more persistent along boundaries separating C- and B-graded neighborhoods than those separating D- and C-graded neighborhoods. As such, the historical consequences of unfavorable classifications were not confined to neighborhoods that received the lowest grade.
+When studying redlining, it is important to distinguish its consequences from inequalities that already existed when the maps were drawn. Aaronson et al. (2021) account for these distinctions and find that some housing-market effects were more persistent along boundaries separating C- and B-graded neighborhoods than those separating D- and C-graded neighborhoods. As such, the historical consequences of unfavorable classifications were not confined to neighborhoods that received the lowest grade.
 
 ## Data
 
@@ -48,12 +78,12 @@ An important consideration when studying redlining is separating its consequence
 
 Our analysis draws upon three datasets. We obtained digitized versions of the original HOLC maps and their accompanying neighborhood descriptions from the Mapping Inequality project (Nelson et al., 2023). The original records were produced between 1935 and 1940, drawing upon surveys of neighborhood characteristics and assessments by local real estate professionals to evaluate perceived mortgage lending risk (Aaronson et al., 2021).
 
-Our primary units of analysis are census tracts, which are geographical subdivisions of counties used to report population statistics (U.S. Census Bureau, 2026b). As historical neighborhood boundaries do not necessarily correspond with contemporary census tracts, we use the Historic Redlining Indicator (HRI) developed by Meier and Mitchell (2023), available through the Inter-university Consortium for Political and Social Research (ICPSR). The indicator was developed to facilitate quantitative research on historical redlining. It assigns numerical values to historical grades, from 1 (A) to 4 (D), and weights them according to their geographical overlap with census tracts.   This provides a continuous numerical measure of historical classifications, with higher values indicating less favorable historical assessments, which can be compared with contemporary data.
+Our primary units of analysis are census tracts, which are geographical subdivisions of counties used to report population statistics (U.S. Census Bureau, 2026b). Historical neighborhood boundaries do not always match today's census tract boundaries. We therefore use the Historic Redlining Indicator (HRI) developed by Meier and Mitchell (2023), available through the Inter-university Consortium for Political and Social Research (ICPSR). The indicator was developed to facilitate quantitative research on historical redlining. It assigns numerical values to historical grades, from 1 (A) to 4 (D), and weights them according to their geographical overlap with census tracts.   This provides a continuous numerical measure of historical classifications, with higher values indicating less favorable historical assessments, which can be compared with contemporary data.
 
 Our household income data come from the U.S. Census Bureau's American Community Survey (ACS) five-year estimates for 2020–2024, which we accessed through the Census API using the `tidycensus` package (U.S. Census Bureau, 2026a).  The ACS continuously collects demographic, social, and economic information through questionnaires and interviews with households selected for the survey. These statistics inform public planning, policy decisions, and resource allocation (U.S. Census Bureau, 2025). The five-year estimates allow us to examine income at the census tract level, with income measured in 2024 inflation-adjusted dollars.
 
 In our original socioeconomic dataset, each observation represents a combination of a census tract and a demographic group. We calculated mean household income by dividing aggregate household income by the number of households within each demographic group.
-We then calculated household-weighted averages across seven mutually exclusive racial categories, using groups with available income estimates, to obtain tract-level estimates of mean household income. Non-finite tract-level income estimates were treated as missing values.
+We then combined the income estimates across seven mutually exclusive racial categories, giving greater weight to groups with more households. Only groups with available income estimates were included in the calculation. Non-finite tract-level income estimates were treated as missing values.
 
 After filtering the data for city boundaries, we merged the income estimates and HRI scores using census tract identifiers. The final dataset contains 6,882 census tracts, of which 5,469 have both an HRI score and an available estimate of mean household income.
 
@@ -76,12 +106,11 @@ The principal variables used in preparing and analyzing the data are summarized 
 : Principal variables used in the analysis {#tbl-variables}
 
 
+<!-- Load the processed tract data and harmonize city names for comparison. -->
+
 ```{r}
-library(tidyverse)
-library(sf)
-library(spdep)
-library(leaflet)
-library(knitr)
+#| label: load-tract-data
+#| include: false
 
 sf_use_s2(FALSE)
 
@@ -95,6 +124,13 @@ tracts_sf <- read_sf("data/processed/tract_HRI_cities_sf.shp") %>%
     )
   ) %>%
   st_transform(4326)
+```
+
+<!-- Calculate one household-weighted income estimate per tract and restore its geometry. -->
+
+```{r}
+#| label: calculate-tract-income
+#| include: false
 
 # Calculate overall mean household income
 tract_data <- tracts_sf %>%
@@ -156,9 +192,11 @@ Historical classifications have more limited geographical coverage than contempo
 
 The urban areas included in our analysis are shown in @fig-coverage. We combine Minneapolis and St. Paul into a single urban area. The selected cities span several regions of the United States, allowing us to compare patterns across different geographical and economic settings.
 
+<!-- Prepare one locator point per urban area. -->
+
 ```{r}
-#| label: fig-coverage
-#| fig-cap: "Geographical coverage of the dataset"
+#| label: prepare-locator-data
+#| include: false
 
 locator_sf <- tract_all %>%
   filter(!is.na(city), !st_is_empty(geometry)) %>%
@@ -169,6 +207,11 @@ locator_sf <- tract_all %>%
 st_geometry(locator_sf) <- st_centroid(st_geometry(locator_sf))
 
 locator_sf <- st_transform(locator_sf, 4326)
+```
+
+```{r}
+#| label: fig-coverage
+#| fig-cap: "Geographical coverage of the dataset"
 
 leaflet(locator_sf, height = 420) %>%
   addProviderTiles("Esri.WorldGrayCanvas") %>%
@@ -201,7 +244,7 @@ For example, in our univariate analysis of household income, we distinguish betw
 - **High-Low:** A relatively high-income tract with relatively low average neighboring income.
 - **Low-High:** A relatively low-income tract with relatively high average neighboring income.
 
-High and low values are defined relative to the mean of the analytical sample.
+High and low values are defined relative to the average across census tracts included in the analysis.
 Tracts without statistically significant local associations are distinguished from those excluded from the analysis.
 
 
@@ -216,12 +259,11 @@ For our spatial analyses, we exclude tracts with missing values for the relevant
 We begin with Atlanta, the city that was the initial focus of our project.
 The original HOLC map in @fig-atlanta-holc illustrates the geographical distribution of historical neighborhood classifications.
 
+<!-- Define consistent map colors across the report. -->
+
 ```{r}
 #| label: setup-visualizations
 #| include: false
-
-library(scales)
-library(htmltools)
 
 # Basemap
 basemap_provider <- "Esri.WorldGrayCanvas"
@@ -254,6 +296,13 @@ holc_colors <- c(
   "D - Hazardous" = col_vermilion,
   "Other / ungraded" = col_missing
 )
+```
+
+<!-- Define reusable map formatting so maps share a consistent appearance. -->
+
+```{r}
+#| label: setup-report-map
+#| include: false
 
 # Shared Leaflet map formatting
 build_report_map <- function(df, colors, labels, height = 500) {
@@ -291,9 +340,11 @@ build_report_map <- function(df, colors, labels, height = 500) {
 }
 ```
 
+<!-- Read and standardize the original historical boundaries and grades. -->
+
 ```{r}
-#| label: fig-atlanta-holc
-#| fig-cap: "Historical HOLC classifications in Atlanta"
+#| label: load-holc-data
+#| include: false
 
 # Load original HOLC boundaries
 holc_sf <- read_sf(
@@ -315,6 +366,13 @@ holc_sf <- read_sf(
   ) %>%
   filter(!st_is_empty(geometry)) %>%
   st_transform(4326)
+```
+
+<!-- Select Atlanta and prepare its historical map labels and colors. -->
+
+```{r}
+#| label: prepare-atlanta-holc
+#| include: false
 
 # Select Atlanta
 atlanta_holc <- holc_sf %>%
@@ -356,6 +414,11 @@ holc_labels <- sprintf(
   ))
 ) %>%
   lapply(HTML)
+```
+
+```{r}
+#| label: fig-atlanta-holc
+#| fig-cap: "Historical HOLC classifications in Atlanta"
 
 # Historical HOLC map
 build_report_map(
@@ -472,16 +535,23 @@ add_numeric_legend <- function(
 
 To facilitate this comparison, @fig-atlanta-hri shows the distribution of historical redlining classifications using contemporary census tract boundaries.
 
+<!-- Select Atlanta tracts for the case study. -->
+
+```{r}
+#| label: prepare-atlanta-data
+#| include: false
+
+atlanta <- tract_all %>%
+  filter(city == "Atlanta")
+```
+
 ```{r}
 #| label: fig-atlanta-hri
 #| fig-cap: "Historic Redlining Indicator across census tracts in Atlanta"
 
-atlanta <- tract_all %>%
-  filter(city == "Atlanta")
-
 pal_hri <- colorNumeric(
   palette = hri_palette,
-  domain = c(1, 4),
+  domain = c(HRI_MIN, HRI_MAX),
   reverse = FALSE,
   na.color = col_missing
 )
@@ -498,8 +568,8 @@ build_report_map(
     values = atlanta$HRI2020,
     title = "HRI (1-4)",
     missing_label = "No HRI score",
-    legend_values = c(1, 4),
-    bins = 1:4
+    legend_values = c(HRI_MIN, HRI_MAX),
+    bins = HRI_MIN:HRI_MAX
   )
 ```
 
@@ -530,15 +600,15 @@ build_report_map(
   )
 ```
 
-When we compare the two maps, we see considerable correspondence between historical classifications and contemporary economic condiitions. Many of the census tracts with higher HRI scores in central and southern Atlanta have relatively low mean household incomes, and the reverse is generally apparent in northern Atlanta. This relationship is however not the same across the city, as some historically unfavorably classified tracts in eastern Atlanta have relatively higher contemporary incomes.
+When we compare the two maps, we see considerable correspondence between historical classifications and contemporary economic conditions. Many of the census tracts with higher HRI scores in central and southern Atlanta have relatively low mean household incomes, and the reverse is generally apparent in northern Atlanta. However, this relationship varies across the city. Some tracts with less favorable historical classifications in eastern Atlanta have relatively high household incomes today.
 
 To examine the strength of this association, @fig-atlanta-scatter compares HRI scores and mean household income within individual census tracts for which both measurements are available.
 
+<!-- Keep tracts with both measures for the within-tract comparison. -->
+
 ```{r}
-#| label: fig-atlanta-scatter
-#| fig-cap: "Relationship between historical redlining and mean household income in Atlanta"
-#| fig-width: 8
-#| fig-height: 5
+#| label: prepare-atlanta-complete
+#| include: false
 
 atlanta_complete <- atlanta %>%
   st_drop_geometry() %>%
@@ -546,6 +616,13 @@ atlanta_complete <- atlanta %>%
     !is.na(HRI2020),
     !is.na(mean_inc)
   )
+```
+
+```{r}
+#| label: fig-atlanta-scatter
+#| fig-cap: "Relationship between historical redlining and mean household income in Atlanta"
+#| fig-width: 8
+#| fig-height: 5
 
 ggplot(atlanta_complete, aes(x = HRI2020, y = mean_inc)) +
   geom_point(
@@ -560,8 +637,8 @@ ggplot(atlanta_complete, aes(x = HRI2020, y = mean_inc)) +
     linewidth = 0.9
   ) +
   scale_x_continuous(
-    breaks = 1:4,
-    limits = c(1, 4)
+    breaks = HRI_MIN:HRI_MAX,
+    limits = c(HRI_MIN, HRI_MAX)
   ) +
   scale_y_continuous(
     labels = label_dollar()
@@ -613,7 +690,7 @@ tibble(
   kable(align = c("l", "r"))
 ```
 
-The Pearson correlation coefficient of -0.666 indicates a relatively strong inverse relationship between historical classifications and contemporary househild income. According to the line of best fit, a one-unit increase in the HRI is associated with approximately $65,000 lower mean household income. 
+The Pearson correlation coefficient of -0.666 indicates a relatively strong inverse relationship between historical classifications and contemporary household income. According to the line of best fit, a one-unit increase in the HRI is associated with approximately $65,000 lower mean household income. 
 
 The linear relationship accounts for approximately 44% of the observed variation in income across the census tracts included in this analysis. Historical classifications provide insight into contemporary income distributions, but they do not fully explain them or establish causality.
 
@@ -621,7 +698,7 @@ Having examined this relationship within census tracts, we now consider how it e
 
 ### Spatial Clustering and Neighborhood Associations
 
-The concentration of similar historical classifications and income levels in particular parts of Atlanta suggests that these characteristics are spatially associated. We therefore examine the extent to which census tracts with similar boundaries are located near one another, before considering the relationship between historical classifications and income in neighboring tracts.
+The concentration of similar historical classifications and income levels in particular parts of Atlanta suggests that these characteristics are spatially associated. We therefore examine the extent to which census tracts with similar characteristics are located near one another, before considering the relationship between historical classifications and income in neighboring tracts.
 
 ```{r}
 #| label: setup-spatial-weights
@@ -634,7 +711,7 @@ build_connected_weights <- function(sf_sub) {
   has_neighbors <- spdep::card(nb) > 0
 
   while (!all(has_neighbors)) {
-    stopifnot(sum(has_neighbors) > 5)
+    stopifnot(sum(has_neighbors) >= MIN_TRACTS)
 
     sf_sub <- sf_sub[has_neighbors, ]
     sf_planar <- sf_planar[has_neighbors, ]
@@ -642,7 +719,7 @@ build_connected_weights <- function(sf_sub) {
     has_neighbors <- spdep::card(nb) > 0
   }
 
-  stopifnot(nrow(sf_sub) > 5)
+  stopifnot(nrow(sf_sub) >= MIN_TRACTS)
 
   list(
     sf = sf_sub,
@@ -651,11 +728,31 @@ build_connected_weights <- function(sf_sub) {
 }
 ```
 
-@tbl-atlanta-spatial summarizes the strength of spatial associations within and between our two principal variables.
+<!-- Define the shared permutation test for global bivariate spatial associations. -->
 
 ```{r}
-#| label: tbl-atlanta-spatial
-#| tbl-cap: "Global spatial associations in Atlanta"
+#| label: setup-bivariate-moran
+#| include: false
+
+# Use the same seeded permutation test for both directions of the bivariate association.
+calculate_bivariate_moran <- function(x, y, listw) {
+  set.seed(GLOBAL_RANDOM_SEED)
+  global_bv <- moran_bv(x = x, y = y, listw = listw, nsim = N_PERMUTATIONS)
+  obs_I <- as.numeric(global_bv$t0)[1]
+  sim_I <- as.numeric(global_bv$t)
+  p_val_global <- (sum(abs(sim_I) >= abs(obs_I)) + 1) / (length(sim_I) + 1)
+
+  list(obs_I = obs_I, p_val_global = p_val_global)
+}
+```
+
+@tbl-atlanta-spatial summarizes the strength of spatial associations within and between our two principal variables.
+
+<!-- Measure whether similar incomes cluster geographically. -->
+
+```{r}
+#| label: calculate-income-moran
+#| include: false
 
 # Univariate spatial autocorrelation: income
 inc_valid <- atlanta %>%
@@ -672,6 +769,13 @@ moran_inc <- moran.test(
   alternative = "greater",
   zero.policy = FALSE
 )
+```
+
+<!-- Measure whether similar historical scores cluster geographically. -->
+
+```{r}
+#| label: calculate-hri-moran
+#| include: false
 
 # Univariate spatial autocorrelation: HRI
 hri_valid <- tracts_sf %>%
@@ -691,6 +795,13 @@ moran_hri <- moran.test(
   alternative = "greater",
   zero.policy = FALSE
 )
+```
+
+<!-- Keep tracts with both measures and eligible neighbors. -->
+
+```{r}
+#| label: prepare-bivariate-sample
+#| include: false
 
 # Prepare bivariate analytical sample
 biv_data <- atlanta %>%
@@ -700,40 +811,43 @@ biv_data <- atlanta %>%
 conn <- build_connected_weights(biv_data)
 biv_data <- conn$sf
 lw_biv <- conn$lw
+```
+
+<!-- Compare historical scores with neighboring income using a permutation test. -->
+
+```{r}
+#| label: calculate-hri-neighbor-income
+#| include: false
 
 # HRI versus neighboring income
-set.seed(123)
-
-global_bv_1 <- moran_bv(
+global_bv_1 <- calculate_bivariate_moran(
   x = biv_data$HRI2020,
   y = biv_data$mean_inc,
-  listw = lw_biv,
-  nsim = 499
+  listw = lw_biv
 )
+obs_I_1 <- global_bv_1$obs_I
+p_val_global_1 <- global_bv_1$p_val_global
+```
 
-obs_I_1 <- as.numeric(global_bv_1$t0)[1]
-sim_I_1 <- as.numeric(global_bv_1$t)
+<!-- Compare income with neighboring historical scores using the reverse direction of analysis. -->
 
-p_val_global_1 <- 
-  (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) /
-  (length(sim_I_1) + 1)
+```{r}
+#| label: calculate-income-neighbor-hri
+#| include: false
 
 # Income versus neighboring HRI
-set.seed(123)
-
-global_bv <- moran_bv(
+global_bv <- calculate_bivariate_moran(
   x = biv_data$mean_inc,
   y = biv_data$HRI2020,
-  listw = lw_biv,
-  nsim = 499
+  listw = lw_biv
 )
+obs_I <- global_bv$obs_I
+p_val_global <- global_bv$p_val_global
+```
 
-obs_I <- as.numeric(global_bv$t0)[1]
-sim_I <- as.numeric(global_bv$t)
-
-p_val_global <-
-  (sum(abs(sim_I) >= abs(obs_I)) + 1) /
-  (length(sim_I) + 1)
+```{r}
+#| label: tbl-atlanta-spatial
+#| tbl-cap: "Global spatial associations in Atlanta"
 
 # Summarize global spatial associations
 tibble(
@@ -772,13 +886,15 @@ tibble(
   kable(align = c("l", "r", "r", "r"))
 ```
 
-Both household income and historical classifications have positive spatial autocorrelation in Atlanta, with global Moran's I statistics of 0.576 and 0.774, respectively. This indicates that census tracts with similar characteristics tend to be located near one another.
+In Atlanta, census tracts with similar household incomes or historical classifications tend to be located near one another. This is reflected in positive spatial autocorrelation, with global Moran's I statistics of 0.576 and 0.774, respectively.
 
 These statistics summarize patterns across the city, whereas @fig-atlanta-income-clusters allows us to identify where concentrations of relatively high and low household incomes occur.
 
+<!-- Identify local income patterns for the Atlanta map. -->
+
 ```{r}
-#| label: fig-atlanta-income-clusters
-#| fig-cap: "Local spatial clustering of household income in Atlanta"
+#| label: calculate-income-clusters
+#| include: false
 
 local_m <- localmoran(
   inc_valid$mean_inc,
@@ -793,7 +909,7 @@ lag_scaled <- as.numeric(
 )
 
 p_vals <- as.numeric(local_m[, 5])
-thresh <- 0.05
+thresh <- DEFAULT_SIGNIFICANCE_THRESHOLD
 
 levels_inc <- c(
   "High-High (Affluent Cluster)",
@@ -833,6 +949,11 @@ plot_sf <- atlanta %>%
       levels = levels_inc
     )
   )
+```
+
+```{r}
+#| label: fig-atlanta-income-clusters
+#| fig-cap: "Local spatial clustering of household income in Atlanta"
 
 pal <- colorFactor(
   palette = c(
@@ -868,9 +989,11 @@ Now that we have established the spatial clustering of income, we can examine it
 
 The negative bivariate Moran's I statistics reported in @tbl-atlanta-spatial indicate that less favorable historical classifications tend to be associated with lower incomes in neighboring tracts, and vice versa. @fig-atlanta-bivariate illustrates the geographical distribution of these local associations.
 
+<!-- Identify local relationships between Atlanta historical scores and nearby incomes. -->
+
 ```{r}
-#| label: fig-atlanta-bivariate
-#| fig-cap: "Local spatial associations between HRI and neighboring household income in Atlanta"
+#| label: calculate-atlanta-bivariate
+#| include: false
 
 hri_scaled <- as.numeric(scale(biv_data$HRI2020))
 inc_scaled <- as.numeric(scale(biv_data$mean_inc))
@@ -892,9 +1015,9 @@ local_bv_1 <- localmoran_bv(
   x = biv_data$HRI2020,
   y = biv_data$mean_inc,
   listw = lw_biv,
-  nsim = 499,
+  nsim = N_PERMUTATIONS,
   alternative = "two.sided",
-  iseed = 1L,
+  iseed = LOCAL_RANDOM_SEED,
   no_repeat_in_row = TRUE,
   zero.policy = FALSE
 )
@@ -932,6 +1055,11 @@ plot_df_1 <- atlanta %>%
       levels = levels_biv1
     )
   )
+```
+
+```{r}
+#| label: fig-atlanta-bivariate
+#| fig-cap: "Local spatial associations between HRI and neighboring household income in Atlanta"
 
 pal <- colorFactor(
   palette = c(
@@ -961,7 +1089,7 @@ build_report_map(
   )
 ```
 
-The inverse spatial association is especially evident in northern Atlanta, where several tracts with relatively favorable historical classifications are surrounded by higher-income tracts. Several tracts in central and south-central atlanta with less favorable classifications are surrounded by lower-income tracts. As with above, there are exceptions.
+The inverse spatial association is especially evident in northern Atlanta, where several tracts with relatively favorable historical classifications are surrounded by higher-income tracts. Several tracts in central and south-central Atlanta with less favorable classifications are surrounded by lower-income tracts. However, there are exceptions to this pattern.
 
 These findings suggest that the association between historical redlining and contemporary income extends beyond individual census tract boundaries. It is still important to consider whether the strength of this relationship in Atlanta is representative of other cities.
 
@@ -969,11 +1097,11 @@ These findings suggest that the association between historical redlining and con
 
 @fig-cross-city compares the strength and direction of both within-tract and neighborhood associations across the 15 urban areas included in our analysis.
 
+<!-- Calculate the two association measures separately for each urban area. -->
+
 ```{r}
-#| label: fig-cross-city
-#| fig-cap: "Within-tract and neighborhood associations across urban areas"
-#| fig-width: 10
-#| fig-height: 7
+#| label: calculate-city-associations
+#| include: false
 
 # Calculate associations separately for each urban area
 city_results <- map_dfr(
@@ -996,21 +1124,13 @@ city_results <- map_dfr(
     biv_data <- conn$sf
     lw_biv <- conn$lw
 
-    set.seed(123)
-
-    global_bv_1 <- moran_bv(
+    global_bv_1 <- calculate_bivariate_moran(
       x = biv_data$HRI2020,
       y = biv_data$mean_inc,
-      listw = lw_biv,
-      nsim = 499
+      listw = lw_biv
     )
-
-    obs_I_1 <- as.numeric(global_bv_1$t0)[1]
-    sim_I_1 <- as.numeric(global_bv_1$t)
-
-    p_val_global_1 <-
-      (sum(abs(sim_I_1) >= abs(obs_I_1)) + 1) /
-      (length(sim_I_1) + 1)
+    obs_I_1 <- global_bv_1$obs_I
+    p_val_global_1 <- global_bv_1$p_val_global
 
     tibble(
       city = city_name,
@@ -1022,6 +1142,13 @@ city_results <- map_dfr(
     )
   }
 )
+```
+
+<!-- Arrange both measures in the same city order for comparison. -->
+
+```{r}
+#| label: prepare-city-comparison
+#| include: false
 
 # Arrange urban areas by bivariate spatial association
 city_results <- city_results %>%
@@ -1044,6 +1171,13 @@ city_comparison <- city_results %>%
       )
     )
   )
+```
+
+```{r}
+#| label: fig-cross-city
+#| fig-cap: "Within-tract and neighborhood associations across urban areas"
+#| fig-width: 10
+#| fig-height: 7
 
 # Compare associations across urban areas
 ggplot(
@@ -1078,9 +1212,11 @@ The neighborhood associations have similar variations. Atlanta has the strongest
 
 To examine whether these citywide statistics conceal more localized patterns, @fig-chicago-bivariate presents the geographical distribution of bivariate local associations in Chicago.
 
+<!-- Identify local relationships in Chicago using the same method as Atlanta. -->
+
 ```{r}
-#| label: fig-chicago-bivariate
-#| fig-cap: "Local spatial associations between HRI and neighboring household income in Chicago"
+#| label: calculate-chicago-bivariate
+#| include: false
 
 chicago <- tract_all %>%
   filter(city == "Chicago")
@@ -1104,9 +1240,9 @@ local_bv_chicago <- localmoran_bv(
   x = chicago_biv$HRI2020,
   y = chicago_biv$mean_inc,
   listw = lw_chicago,
-  nsim = 499,
+  nsim = N_PERMUTATIONS,
   alternative = "two.sided",
-  iseed = 1L,
+  iseed = LOCAL_RANDOM_SEED,
   no_repeat_in_row = TRUE,
   zero.policy = FALSE
 )
@@ -1146,6 +1282,11 @@ chicago_plot <- chicago %>%
       levels = levels_biv1
     )
   )
+```
+
+```{r}
+#| label: fig-chicago-bivariate
+#| fig-cap: "Local spatial associations between HRI and neighboring household income in Chicago"
 
 pal <- colorFactor(
   palette = c(
@@ -1177,23 +1318,23 @@ build_report_map(
 
 Unlike Atlanta, Chicago has substantial concentrations of both positive and negative local spatial associations. In parts of the north side, unfavorable historical classifications are associated with higher neighboring incomes, while the opposite pattern is evident in parts of western and southern Chicago. These patterns coexist with areas exhibiting the inverse relationship observed in Atlanta.
 
-Although Chicago's global bivariate Moran's I of 0.037 indicates a very weak positive spatial association, the statistics conceals considerable geographical variation. As such, the relationship between the historical classifications and contemporary economic conditions varies not only between urban areas, but also within them.
+Although Chicago's global bivariate Moran's I of 0.037 indicates a very weak positive spatial association, the statistic conceals considerable geographical variation. As such, the relationship between the historical classifications and contemporary economic conditions varies not only between urban areas, but also within them.
 
-## Conclusions/Big Picture
+## Conclusions / Big Picture
 
 Overall, our project demonstrates that historical redlining classifications remain associated with the geographical distribution of contemporary household income across many American cities. The strength of this relationship does vary, but we see that less favorable historical classifications generally correspond with lower contemporary household incomes.
 
-Our exploration of Atlanta indicates that this association extends across neighboring census tracts. However, our comparison after considering Chicago indicates that citywide measures can conceal considerable variation in the direction and strength of local associations.
+Our exploration of Atlanta indicates that this association extends across neighboring census tracts. However, our comparison with Chicago indicates that citywide measures can conceal considerable variation in the direction and strength of local associations.
 
 Taken together, the findings highlight the importance of considering both historical and geographical context when examining urban inequality. Although the historical classifications cannot explain economic disparities on their own, our interactive application allows users to explore these relationships across different cities.
 
 ## Limitations and Future Work
 
-The geographical coverage of the historical data limits the extent to which our findings can be generalized to entire urban areas. Mean household income also does not capture the distribution of income within census tracts, and the analysis does not correct for sampling uncertainties in the ACS data. Future research could examine the sensitivity of the findings to geographical coverage, incorporate variables dealing with income inequality, and investigate differences across demographic groups in greater depth.
+Historical data are not available for every census tract, which limits what we can conclude about entire urban areas. Mean household income also does not capture the distribution of income within census tracts, and the analysis does not correct for sampling uncertainties in the ACS data. Future research could examine the sensitivity of the findings to geographical coverage, incorporate variables dealing with income inequality, and investigate differences across demographic groups in greater depth.
 
-The analysis also cannot provide causal identification for the relationship between historical redlining and contemporary income. Some of these disparities may have existed before the HOLC classifications, while subsequent demographic changes or urban development could have influenced the income distributions. Incorporating historical socioeconomic data and examining changes over time could help distinguish between explanations.
+Our analysis also cannot establish whether historical redlining caused today's income disparities. Some of these disparities may have existed before the HOLC classifications, while subsequent demographic changes or urban development could have influenced the income distributions. Incorporating historical socioeconomic data and examining changes over time could help distinguish between explanations.
 
-Finally, our spatial analyses are sensitive to the geographical units and definition of neighbors we chose. Our local significance tests are also exploratory and narrow in nature. Future research could also assess the robustness of our findings using alternative geographical units, distance-based spatial weights, and/or adjustments for multiple testing.
+Finally, our spatial analyses are sensitive to the geographical units and definition of neighbors we chose. Our local significance tests are also exploratory and narrow in nature. Future research could examine whether our findings hold when using different geographical units, distance-based spatial weights, or adjustments for multiple testing.
 
 
 ## Works Cited
@@ -1219,4 +1360,3 @@ U.S. Census Bureau. (2025, September 29). *American Community Survey information
 U.S. Census Bureau. (2026a). *2020–2024 American Community Survey 5-year estimates: Detailed tables* [Data set]. https://api.census.gov/data/2024/acs/acs5.html
 
 U.S. Census Bureau. (2026b, October 20). *Geography program glossary*. https://www.census.gov/programs-surveys/geography/about/glossary.html
-

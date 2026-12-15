@@ -6,12 +6,12 @@ execute:
   eval: false
 ---
 
-
-This notebook documents our exploratory approach to converting contemporary census tract measurements to historical HOLC boundaries using area-weighted interpolation. Our final analysis instead uses contemporary census tracts as the primary units of analysis.
-The code below is retained to document our research and data-wrangling process but is not executed during website rendering.
-
+## Load Packages
 
 ```{r}
+#| label: load-packages
+#| eval: false
+
 library(sf)
 library(dplyr)
 library(ggplot2)
@@ -20,14 +20,39 @@ library(patchwork)
 library(spdep)
 ```
 
-## Loading in both data scources
+This notebook documents our exploratory approach to converting contemporary census tract measurements to historical HOLC boundaries using area-weighted interpolation. Our final analysis instead uses contemporary census tracts as the primary units of analysis.
+The code below is retained to document our research and data-wrangling process but is not executed during website rendering.
+
+## Analysis Settings
 
 ```{r}
+#| label: analysis-settings
+#| eval: false
+
+EQUAL_AREA_CRS <- 5070
+SIGNIFICANCE_THRESHOLD <- 0.05
+N_PERMUTATIONS <- 999
+RANDOM_SEED <- 123
+```
+
+## Import Historical and Contemporary Data
+
+```{r}
+#| label: import-data
+#| eval: false
+
 # 1. Read shapefile and GeoJSON
 tracts <- st_read("../data/processed/tract_HRI_twincities_sf.shp") |> st_make_valid()
 holc   <- st_read("../data/raw/mappinginequality (1).json") |> st_make_valid()
+```
 
-target_cities <- c(
+## Select Historical Neighborhoods
+
+```{r}
+#| label: select-cities
+#| eval: false
+
+TARGET_CITIES <- c(
   "Atlanta",
   "St. Paul",
   "Saint Paul",
@@ -39,7 +64,7 @@ target_cities <- c(
 )
 
 holc_filtered <- holc |>
-  filter(city %in% target_cities) |>
+  filter(city %in% TARGET_CITIES) |>
   # Keep St. Louis restricted to MO if state is present
   filter(!(city == "St. Louis" & !is.na(state) & state != "MO")) |>
   mutate(
@@ -50,27 +75,50 @@ holc_filtered <- holc |>
       city
     )
   )
+```
+
+## Check Historical Neighborhood Counts
+
+```{r}
+#| label: check-city-counts
+#| eval: false
 
 # Verify counts by combined city label, original city name, state, and HOLC grade
 holc_filtered |>
   st_drop_geometry() |>
   count(city_combined, city_original, state, grade, sort = TRUE)
+```
+
+## Prepare Coordinate Systems
+
+```{r}
+#| label: prepare-crs
+#| eval: false
 
 # 2. Match CRS (transform tracts to HOLC CRS first, or project both to equal-area)
 tracts <- st_transform(tracts, st_crs(holc))
 
 
 #create an equal-area version for accurate area weighting (EPSG:5070 = NAD83 / Conus Albers)
-tracts_eq <- st_transform(tracts, 5070)
-holc_eq   <- st_transform(holc_filtered, 5070)
+tracts_eq <- st_transform(tracts, EQUAL_AREA_CRS)
+holc_eq   <- st_transform(holc_filtered, EQUAL_AREA_CRS)
 ```
-## Converting the geometry of tract for numeric variables using extensive = false
+
+## Inspect Available Variables
 
 ```{r}
+#| label: inspect-variables
+#| eval: false
 
 names(tracts)
 names(holc)
+```
 
+## Estimate Values for Historical Neighborhoods
+
+```{r}
+#| label: interpolate-values
+#| eval: false
 
 # Example A: Area-weighted interpolation for an HRI index/rate (extensive = FALSE)
 # Replace 'hri_score' with your numeric variable name(s)
@@ -88,10 +136,12 @@ holc_converted <- bind_cols(
   st_sf(geometry = st_geometry(holc))
 ```
 
-
-## Creating a custom intercetion to use for weighted averages/ mixed variables 
+## Calculate Area-Weighted Averages
 
 ```{r}
+#| label: calculate-overlaps
+#| eval: false
+
 # Compute exact overlap pieces and their areas
 intersections <- st_intersection(
   mutate(tracts_eq, tract_area = as.numeric(st_area(geometry))),
@@ -102,6 +152,13 @@ intersections <- st_intersection(
     area_share_of_tract = piece_area / tract_area,
     area_share_of_holc  = piece_area / holc_area
   )
+```
+
+## Summarize Values by Historical Neighborhood
+
+```{r}
+#| label: summarize-overlaps
+#| eval: false
 
 # Aggregate to each HOLC feature (using area_id as unique polygon key)
 cols_num <- c("HRI2020", "mdn_ncm", "men_ncm")
@@ -123,26 +180,37 @@ holc_summary <- intersections_clean |>
     men_ncm_area_wt = sum(men_ncm * piece_area, na.rm = TRUE) / sum(piece_area[!is.na(men_ncm)], na.rm = TRUE),
     .groups = "drop"
   )
+```
+
+## Join Historical Neighborhood Boundaries
+
+```{r}
+#| label: join-holc-boundaries
+#| eval: false
 
 # Join back to the target HOLC geometry
 holc_final <- holc |>
   left_join(holc_summary, by = "area_id")
 ```
 
-
-## Writting in the new data
+## Save Processed Data
 
 ```{r}
+#| label: save-processed-data
+#| eval: false
+
 # Save as GeoJSON
 #st_write(holc_final, "holc_with_tract_HRI.geojson", delete_dsn = TRUE)
 ```
 
+## Explore the Converted Data
 
-## Testing the maps with the new data
-
-###1. Single-Variable Choropleth Map (Atlanta, Using New HOLC Dataset)
+### Prepare Atlanta Household Income Data
 
 ```{r}
+#| label: prepare-atlanta-income
+#| eval: false
+
 # Filter to Atlanta polygons from your newly created HOLC dataset
 # Replace 'men_ncm_area_wt' with 'men_ncm' if that is your column name
 
@@ -152,6 +220,13 @@ atlanta_holc <- holc_final %>%
     mean_inc = as.numeric(men_ncm_area_wt),
     mean_inc = ifelse(is.nan(mean_inc), NA, mean_inc)
   )
+```
+
+### Map of Household Income in Atlanta
+
+```{r}
+#| label: map-atlanta-income
+#| eval: false
 
 ggplot(data = atlanta_holc) +
   geom_sf(aes(fill = mean_inc), color = "white", linewidth = 0.15) +
@@ -177,9 +252,12 @@ ggplot(data = atlanta_holc) +
 #ggsave("../figures/MI_HRItract_geo.png")
 ```
 
-### 2. Side-by-Side Maps: Redlining (HRI 2020) & Mean Income
+### Prepare Atlanta Historical Scores and Income
 
 ```{r}
+#| label: prepare-atlanta-comparison
+#| eval: false
+
 atlanta_holc <- holc_final %>%
   filter(city == "Atlanta") %>%
   mutate(
@@ -187,6 +265,13 @@ atlanta_holc <- holc_final %>%
     mean_inc = as.numeric(men_ncm_area_wt),
     mean_inc = ifelse(is.nan(mean_inc), NA, mean_inc)
   )
+```
+
+### Side-by-Side Maps: Redlining (HRI 2020) & Mean Income
+
+```{r}
+#| label: map-atlanta-comparison
+#| eval: false
 
 # Map A: Historical Redlining Index (HRI 2020)
 p_hri <- ggplot(atlanta_holc) +
@@ -236,10 +321,14 @@ p_inc <- ggplot(atlanta_holc) +
 #ggsave("../figures/MI_HRI_COMP_HRItract_geo.png")
 ```
 
+### Citywide Spatial Associations and Correlation
 
-### 3. Global Moran's I & Correlation on HOLC Polygons
+#### Calculate Income Clustering
 
 ```{r}
+#| label: global-income
+#| eval: false
+
 # --- A. Global Moran's I for Mean Income ---
 inc_valid <- atlanta_holc %>% filter(!is.na(mean_inc))
 
@@ -249,8 +338,15 @@ lw_inc <- nb2listw(nb_inc, style = "W", zero.policy = TRUE)
 moran_inc <- moran.test(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
 print(moran_inc)
 
-moran_inc_mc <- moran.mc(inc_valid$mean_inc, lw_inc, nsim = 999, zero.policy = TRUE)
+moran_inc_mc <- moran.mc(inc_valid$mean_inc, lw_inc, nsim = N_PERMUTATIONS, zero.policy = TRUE)
 print(moran_inc_mc)
+```
+
+#### Calculate Historical Redlining Clustering
+
+```{r}
+#| label: global-hri
+#| eval: false
 
 # --- B. Global Moran's I for HRI2020 ---
 hri_valid <- atlanta_holc %>% filter(!is.na(HRI2020))
@@ -260,16 +356,27 @@ lw_hri <- nb2listw(nb_hri, style = "W", zero.policy = TRUE)
 
 moran_hri <- moran.test(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
 print(moran_hri)
+```
+
+#### Calculate Correlation
+
+```{r}
+#| label: correlation
+#| eval: false
 
 # --- C. Bivariate Correlation Between HRI2020 and Mean Income ---
 both_valid <- atlanta_holc %>% filter(!is.na(HRI2020), !is.na(mean_inc))
 cor.test(both_valid$HRI2020, both_valid$mean_inc, method = "spearman")
 ```
 
+### Local Moran's I (LISA) Cluster Map for HOLC Zones
 
-### 4. Local Moran's I (LISA) Cluster Map for HOLC Zones
+#### Calculate Local Income Clusters
 
 ```{r}
+#| label: local-income
+#| eval: false
+
 # Calculate Local Moran's I for Mean Income
 local_m <- localmoran(inc_valid$mean_inc, lw_inc, zero.policy = TRUE)
 
@@ -281,13 +388,20 @@ p_vals     <- local_m[, "Pr(z != E(Ii))"]
 inc_valid <- inc_valid %>%
   mutate(
     lisa_cluster = case_when(
-      p_vals >= 0.05                  ~ "Not Significant",
+      p_vals >= SIGNIFICANCE_THRESHOLD                  ~ "Not Significant",
       inc_scaled > 0 & lag_scaled > 0 ~ "High-High (Affluent Cluster)",
       inc_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low-Income Cluster)",
       inc_scaled > 0 & lag_scaled < 0 ~ "High-Low (High Outlier)",
       inc_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)"
     )
   )
+```
+
+#### Map Local Income Clusters
+
+```{r}
+#| label: map-local-income
+#| eval: false
 
 # Plot LISA Cluster Map
 ggplot(inc_valid) +
@@ -311,8 +425,12 @@ ggplot(inc_valid) +
 #ggsave("../figures/MOR_MI_HOLCtract_geo.png")
 ```
 
+#### Prepare Historical Redlining Spatial Weights
 
 ```{r}
+#| label: prepare-hri-weights
+#| eval: false
+
 # --- B. Global Moran's I for HRI2020 ---
 hri_valid <- atlanta_holc %>% filter(!is.na(HRI2020))
 
@@ -321,6 +439,13 @@ lw_hri <- nb2listw(nb_hri, style = "W", zero.policy = TRUE)
 
 moran_hri <- moran.test(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
 print(moran_hri)
+```
+
+#### Calculate Local HRI Clusters
+
+```{r}
+#| label: local-hri
+#| eval: false
 
 # Calculate Local Moran's I for HRI
 local_m <- localmoran(hri_valid$HRI2020, lw_hri, zero.policy = TRUE)
@@ -333,21 +458,28 @@ p_vals     <- local_m[, "Pr(z != E(Ii))"]
 hri_valid <- hri_valid %>%
   mutate(
     lisa_cluster = case_when(
-      p_vals >= 0.05                  ~ "Not Significant",
-      hri_scaled > 0 & lag_scaled > 0 ~ "High-High (Affluent Cluster)",
-      hri_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low-Income Cluster)",
+      p_vals >= SIGNIFICANCE_THRESHOLD                  ~ "Not Significant",
+      hri_scaled > 0 & lag_scaled > 0 ~ "High-High (High HRI Cluster)",
+      hri_scaled < 0 & lag_scaled < 0 ~ "Low-Low (Low HRI Cluster)",
       hri_scaled > 0 & lag_scaled < 0 ~ "High-Low (High Outlier)",
       hri_scaled < 0 & lag_scaled > 0 ~ "Low-High (Low Outlier)"
     )
   )
+```
+
+#### Map Local HRI Clusters
+
+```{r}
+#| label: map-local-hri
+#| eval: false
 
 # Plot LISA Cluster Map
 ggplot(hri_valid) +
   geom_sf(aes(fill = lisa_cluster), color = "white", linewidth = 0.15) +
   scale_fill_manual(
     values = c(
-      "High-High (Affluent Cluster)" = "#2b5c8f",
-      "Low-Low (Low-Income Cluster)" = "#d95f02",
+      "High-High (High HRI Cluster)" = "#2b5c8f",
+      "Low-Low (Low HRI Cluster)" = "#d95f02",
       "High-Low (High Outlier)"      = "#a6bddb",
       "Low-High (Low Outlier)"       = "#fdb863",
       "Not Significant"              = "grey90"
@@ -356,29 +488,42 @@ ggplot(hri_valid) +
   ) +
   labs(
     title = "Local Moran's I (LISA) Clusters — Atlanta HOLC Zones",
-    subtitle = "Statistically significant spatial clustering of mapped income"
+    subtitle = "Statistically significant spatial clustering of historical redlining scores"
   ) +
   theme_void()
 
 #ggsave("../figures/MOR_HRI_HOLCtract_geo.png")
 ```
 
+### Historical Redlining and Neighboring Income
+
+#### Calculate Spatial Weights
 
 ```{r}
+#| label: prepare-bivariate-weights
+#| eval: false
+
 biv_data <- inc_valid %>%
   filter(!is.na(HRI2020), !is.na(mean_inc))
 
 
 nb_biv <- poly2nb(biv_data, queen = TRUE)
 lw_biv <- nb2listw(nb_biv, style = "W", zero.policy = TRUE)
+```
+
+#### Calculate Local Bivariate Associations
+
+```{r}
+#| label: local-hri-income
+#| eval: false
 
 # 1. Calculate Bivariate Local Moran's I (HRI2020 vs. lagged mean_inc)
-set.seed(123) # For reproducible permutation p-values
+set.seed(RANDOM_SEED) # For reproducible permutation p-values
 local_bv <- localmoran_bv(
   x           = biv_data$HRI2020,
   y           = biv_data$mean_inc,
   listw       = lw_biv,
-  nsim        = 999,
+  nsim        = N_PERMUTATIONS,
   zero.policy = TRUE
 )
 
@@ -394,13 +539,20 @@ p_vals <- local_bv[, "Pr(folded) Sim"]
 biv_data <- biv_data %>%
   mutate(
     biv_cluster = case_when(
-      p_vals >= 0.05                      ~ "Not Significant",
+      p_vals >= SIGNIFICANCE_THRESHOLD                      ~ "Not Significant",
       hri_scaled > 0 & lag_inc_scaled > 0 ~ "High HRI - High Income",
       hri_scaled < 0 & lag_inc_scaled < 0 ~ "Low HRI - Low Income",
       hri_scaled > 0 & lag_inc_scaled < 0 ~ "High HRI - Low Income",
       hri_scaled < 0 & lag_inc_scaled > 0 ~ "Low HRI - High Income"
     )
   )
+```
+
+#### Map Local Associations
+
+```{r}
+#| label: map-hri-income
+#| eval: false
 
 # 4. Plot Bivariate LISA Cluster Map
 ggplot(biv_data) +
@@ -421,6 +573,15 @@ ggplot(biv_data) +
   ) +
   theme_void()
 ggsave("../figures/MOR_BIV_HRI_MI_tract_geo.png")
+```
+
+### Income and Neighboring Historical Redlining
+
+#### Prepare Spatial Weights
+
+```{r}
+#| label: prepare-reverse-weights
+#| eval: false
 
 #Switching the starting var and the lag
 
@@ -432,13 +593,20 @@ biv_data <- inc_valid %>%
 # Queen contiguity (queen = TRUE); set queen = FALSE if you originally used Rook contiguity
 nb_biv <- poly2nb(biv_data, queen = TRUE)
 lw_biv <- nb2listw(nb_biv, style = "W", zero.policy = TRUE)
+```
+
+#### Calculate Citywide Bivariate Association
+
+```{r}
+#| label: global-income-hri
+#| eval: false
 
 # 3. Run Global Bivariate Moran's I (Income focal, HRI lagged)set.seed(123)
 global_bv <- moran_bv(
   x           = biv_data$mean_inc,
   y           = biv_data$HRI2020,
   listw       = lw_biv,
-  nsim        = 999
+  nsim        = N_PERMUTATIONS
 )
 
 obs_I <- global_bv$t0
@@ -449,14 +617,21 @@ cat(sprintf(
   "Global Bivariate Moran's I: %.4f (p = %.4f)\n",
   obs_I, p_val_global
 ))
+```
+
+#### Calculate Local Bivariate Associations
+
+```{r}
+#| label: local-income-hri
+#| eval: false
 
 # 4. Run Local Bivariate Moran's I (Income focal, HRI lagged)
-set.seed(123)
+set.seed(RANDOM_SEED)
 local_bv <- localmoran_bv(
   x           = biv_data$mean_inc,
   y           = biv_data$HRI2020,
   listw       = lw_biv,
-  nsim        = 999,
+  nsim        = N_PERMUTATIONS,
   zero.policy = TRUE
 )
 
@@ -470,13 +645,20 @@ p_vals         <- local_bv[, "Pr(folded) Sim"]
 biv_data <- biv_data %>%
   mutate(
     biv_cluster = case_when(
-      p_vals >= 0.05                      ~ "Not Significant",
+      p_vals >= SIGNIFICANCE_THRESHOLD                      ~ "Not Significant",
       inc_scaled > 0 & lag_hri_scaled > 0 ~ "High Income - High HRI",
       inc_scaled < 0 & lag_hri_scaled < 0 ~ "Low Income - Low HRI",
       inc_scaled > 0 & lag_hri_scaled < 0 ~ "High Income - Low HRI",
       inc_scaled < 0 & lag_hri_scaled > 0 ~ "Low Income - High HRI"
     )
   )
+```
+
+#### Map Local Associations
+
+```{r}
+#| label: map-income-hri
+#| eval: false
 
 # 7. Plot Bivariate LISA Cluster Map
 ggplot(biv_data) +
@@ -502,8 +684,3 @@ ggplot(biv_data) +
 
 ggsave("../figures/MOR_BIV_MI_HRI_tract_geo.png")
 ```
-
-
-
-
-
