@@ -1,9 +1,11 @@
 ---
 title: "Converting Geometry"
-format: html
 execute:
   echo: true
   eval: false
+format:
+  html:
+    code-fold: false
 ---
 
 ## Load Packages

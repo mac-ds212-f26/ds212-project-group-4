@@ -40,6 +40,40 @@ MIN_TRACTS <- 6
 DEFAULT_SIGNIFICANCE_THRESHOLD <- 0.05
 ```
 
+## Project Presentation
+
+Our final presentation summarizes the principal findings of our analysis of historical redlining and contemporary household income across 15 U.S. urban areas.
+
+:::: {.columns}
+
+::: {.column width="50%"}
+
+### Recorded Presentation
+
+{{< video presentation/final-presentation.mp4 >}}
+
+[Download the recording (MP4)](presentation/final-presentation.mp4)
+
+:::
+
+::: {.column width="50%"}
+
+### Presentation Slides
+
+<iframe
+  src="presentation/final-presentation.pdf"
+  width="100%"
+  height="350px"
+  style="border: 1px solid #ddd;"
+  title="Final Project Presentation Slides">
+</iframe>
+
+[Download the slides (PDF)](presentation/final-presentation.pdf)
+
+:::
+
+::::
+
 ## Motivation
 
 In the 1930s, the federal government's Home Owners' Loan Corporation (HOLC) assigned security grades to neighborhoods across American cities. These grades reflected economic conditions, as well as the racial makeup of the neighborhoods (Nelson, n.d.). Although racially discriminatory lending practices were prohibited under the Fair Housing Act of 1968 (Federal Reserve History, 2023), research has documented lasting consequences of historical redlining for homeownership, property values, and residential segregation (Aaronson et al., 2021).
@@ -49,14 +83,6 @@ We focus specifically on contemporary household income and its geographical dist
 
 Through these interactive maps and spatial visualizations, we want to make these relationships accessible to those interested in contemporary urban inequality and the persistence of historical factors which contribute to it.
 
-## Recorded Presentation
-
-Our recorded presentation summarizes the main findings of our analysis of historical redlining and contemporary household income across 15 U.S. urban areas.
-
-{{< video presentation/final-presentation.mp4 >}}
-
-[Download the recorded presentation (MP4)](presentation/final-presentation.mp4) | [View the presentation slides](presentation.qmd)
-
 ## Research Question
 
 Our central research question is:
@@ -65,9 +91,9 @@ Our central research question is:
 
 To address this, we have developed three related questions to investigate:
 
-- How do historical redlining classifications correspond with contemporary patterns of household income within cities?
-- To what extent are historical redlining classifications and household incomes associated with the characteristics of surrounding neighborhoods?
-- How does the strength and geographical distribution of these associations differ across urban areas?
+1. How do historical redlining classifications correspond with contemporary patterns of household income within cities?
+2. To what extent are historical redlining classifications and household incomes associated with the characteristics of surrounding neighborhoods?
+3. How does the strength and geographical distribution of these associations differ across urban areas?
 
 ## Background 
 
@@ -78,7 +104,7 @@ When studying redlining, it is important to distinguish its consequences from in
 
 ## Data
 
-### Data Sources and Preparation
+### Data Sources
 
 Our analysis draws upon three datasets. We obtained digitized versions of the original HOLC maps and their accompanying neighborhood descriptions from the Mapping Inequality project (Nelson et al., 2023). The original records were produced between 1935 and 1940, drawing upon surveys of neighborhood characteristics and assessments by local real estate professionals to evaluate perceived mortgage lending risk (Aaronson et al., 2021).
 
@@ -86,11 +112,14 @@ Our primary units of analysis are census tracts, which are geographical subdivis
 
 Our household income data come from the U.S. Census Bureau's American Community Survey (ACS) five-year estimates for 2020–2024, which we accessed through the Census API using the `tidycensus` package (U.S. Census Bureau, 2026a).  The ACS continuously collects demographic, social, and economic information through questionnaires and interviews with households selected for the survey. These statistics inform public planning, policy decisions, and resource allocation (U.S. Census Bureau, 2025). The five-year estimates allow us to examine income at the census tract level, with income measured in 2024 inflation-adjusted dollars.
 
+### Data Preparation
+
 In our original socioeconomic dataset, each observation represents a combination of a census tract and a demographic group. We calculated mean household income by dividing aggregate household income by the number of households within each demographic group.
 We then combined the income estimates across seven mutually exclusive racial categories, giving greater weight to groups with more households. Only groups with available income estimates were included in the calculation. Non-finite tract-level income estimates were treated as missing values.
 
 After filtering the data for city boundaries, we merged the income estimates and HRI scores using census tract identifiers. The final dataset contains 6,882 census tracts, of which 5,469 have both an HRI score and an available estimate of mean household income.
 
+### Data Content
 
 Our analysis combines numerical, categorical, and spatial data.
 The principal variables used in preparing and analyzing the data are summarized below.
@@ -258,7 +287,7 @@ For our spatial analyses, we exclude tracts with missing values for the relevant
 
 ## Data Insights
 
-### Historical Redlining and Contemporary Income
+### 1. Historical Redlining and Contemporary Income
 
 We begin with Atlanta, the city that was the initial focus of our project.
 The original HOLC map in @fig-atlanta-holc illustrates the geographical distribution of historical neighborhood classifications.
@@ -700,7 +729,7 @@ The linear relationship accounts for approximately 44% of the observed variation
 
 Having examined this relationship within census tracts, we now consider how it extends across neighboring tracts.
 
-### Spatial Clustering and Neighborhood Associations
+### 2. Spatial Clustering and Neighborhood Associations
 
 The concentration of similar historical classifications and income levels in particular parts of Atlanta suggests that these characteristics are spatially associated. We therefore examine the extent to which census tracts with similar characteristics are located near one another, before considering the relationship between historical classifications and income in neighboring tracts.
 
@@ -1097,7 +1126,7 @@ The inverse spatial association is especially evident in northern Atlanta, where
 
 These findings suggest that the association between historical redlining and contemporary income extends beyond individual census tract boundaries. It is still important to consider whether the strength of this relationship in Atlanta is representative of other cities.
 
-### Variation Across Urban Areas
+### 3. Variation Across Urban Areas
 
 @fig-cross-city compares the strength and direction of both within-tract and neighborhood associations across the 15 urban areas included in our analysis.
 
@@ -1343,24 +1372,24 @@ Finally, our spatial analyses are sensitive to the geographical units and defini
 
 ## Works Cited
 
-Aaronson, D., Hartley, D., & Mazumder, B. (2021). The effects of the 1930s HOLC "redlining" maps. *American Economic Journal: Economic Policy, 13*(4), 355–392. https://doi.org/10.1257/pol.20190414
+Aaronson, D., Hartley, D., & Mazumder, B. (2021). The effects of the 1930s HOLC "redlining" maps. *American Economic Journal: Economic Policy, 13*(4), 355–392. <https://doi.org/10.1257/pol.20190414>
 
-Anselin, L. (2019, March 6). *Global spatial autocorrelation (2): Bivariate, differential and EB rate Moran scatter plot*. GeoDa Workbook. https://geodacenter.github.io/workbook/5b_global_adv/lab5b.html
+Anselin, L. (2019, March 6). *Global spatial autocorrelation (2): Bivariate, differential and EB rate Moran scatter plot*. GeoDa Workbook. <https://geodacenter.github.io/workbook/5b_global_adv/lab5b.html>
 
-Anselin, L. (2020a, October 9). *Global spatial autocorrelation (1): Visualizing spatial autocorrelation*. GeoDa Workbook. https://geodacenter.github.io/workbook/5a_global_auto/lab5a.html
+Anselin, L. (2020a, October 9). *Global spatial autocorrelation (1): Visualizing spatial autocorrelation*. GeoDa Workbook. <https://geodacenter.github.io/workbook/5a_global_auto/lab5a.html>
 
-Anselin, L. (2020b, October 12). *Local spatial autocorrelation (1): LISA and local Moran*. GeoDa Workbook. https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html
+Anselin, L. (2020b, October 12). *Local spatial autocorrelation (1): LISA and local Moran*. GeoDa Workbook. <https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html>
 
-Federal Reserve History. (2023, June 2). *Redlining*. https://www.federalreservehistory.org/essays/redlining
+Federal Reserve History. (2023, June 2). *Redlining*. <https://www.federalreservehistory.org/essays/redlining>
 
-Meier, H. C. S., & Mitchell, B. C. (2023). *Historic Redlining Indicator for 2000, 2010, and 2020 US census tracts* (Version 3) [Data set]. Inter-university Consortium for Political and Social Research. https://doi.org/10.3886/E141121V3
+Meier, H. C. S., & Mitchell, B. C. (2023). *Historic Redlining Indicator for 2000, 2010, and 2020 US census tracts* (Version 3) [Data set]. Inter-university Consortium for Political and Social Research. <https://doi.org/10.3886/E141121V3>
 
-Nelson, R. K. (n.d.). *Introduction*. Mapping Inequality. https://dsl.richmond.edu/panorama/redlining/introduction
+Nelson, R. K. (n.d.). *Introduction*. Mapping Inequality. <https://dsl.richmond.edu/panorama/redlining/introduction>
 
-Nelson, R. K., Winling, L., et al. (2023). *Mapping Inequality: Redlining in New Deal America*. Digital Scholarship Lab. https://dsl.richmond.edu/panorama/redlining
+Nelson, R. K., Winling, L., et al. (2023). *Mapping Inequality: Redlining in New Deal America*. Digital Scholarship Lab. <https://dsl.richmond.edu/panorama/redlining>
 
-U.S. Census Bureau. (2025, September 29). *American Community Survey information guide*. https://www.census.gov/programs-surveys/acs/about/information-guide.html
+U.S. Census Bureau. (2025, September 29). *American Community Survey information guide*. <https://www.census.gov/programs-surveys/acs/about/information-guide.html>
 
-U.S. Census Bureau. (2026a). *2020–2024 American Community Survey 5-year estimates: Detailed tables* [Data set]. https://api.census.gov/data/2024/acs/acs5.html
+U.S. Census Bureau. (2026a). *2020–2024 American Community Survey 5-year estimates: Detailed tables* [Data set]. <https://api.census.gov/data/2024/acs/acs5.html>
 
-U.S. Census Bureau. (2026b, October 20). *Geography program glossary*. https://www.census.gov/programs-surveys/geography/about/glossary.html
+U.S. Census Bureau. (2026b, October 20). *Geography program glossary*. <https://www.census.gov/programs-surveys/geography/about/glossary.html>

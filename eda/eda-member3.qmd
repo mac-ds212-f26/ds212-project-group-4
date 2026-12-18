@@ -1,5 +1,5 @@
 ---
-title: "Arun W"
+title: "Arun Waran EDA"
 ---
 
 ## Data and preparation

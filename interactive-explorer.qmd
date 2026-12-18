@@ -8,7 +8,7 @@ Explore the relationship between historical redlining and contemporary household
 
 Use the interactive application below to examine historical redlining scores, household income, and spatial patterns across different geographic areas and demographic groups.
 
-[Open the interactive explorer in a separate window](https://01a267b8-76c0-61e8-5b0f-c71b6c0ef5cc.share.connect.posit.cloud)
+[Open the Interactive Explorer in a new tab](https://01a267b8-76c0-61e8-5b0f-c71b6c0ef5cc.share.connect.posit.cloud){target="_blank" rel="noopener noreferrer"}
 
 ```{=html}
 <iframe

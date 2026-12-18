@@ -45,9 +45,9 @@ book:
       # footer text
 
   sidebar:
-    title: "Downstream Effects of Redlining"
-    logo: assets/sidebar-logo.png
-    logo-alt: "Random negative space illustration"
+    title: "Group 4-AA"
+    logo: assets/sidebar-photo.jpg
+    logo-alt: "Aerial view of a residential neighborhood"
     collapse-level: 2
     style: "docked"
     pinned: true
@@ -58,7 +58,6 @@ book:
 
   chapters:
     - index.qmd
-    - presentation.qmd
     - interactive-explorer.qmd
 
     - part: "EDA"
@@ -75,9 +74,6 @@ book:
   appendices:
   - appx/proposal.qmd
   - appx/case-study.qmd
-  - wa/wa-member1.qmd
-  - wa/wa-member2.qmd
-  - wa/wa-member3.qmd
 
 
 
