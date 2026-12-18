@@ -216,10 +216,7 @@ build_choropleth_leaflet <- function(df, pal, values, legend_title, labels) {
   df$fill_hex <- as.character(pal(vals_chr))
   labels <- labels[keep]
 
-  leaflet(
-    df,
-    options = leafletOptions(scrollWheelZoom = FALSE)
-  ) %>%
+  leaflet(df) %>%
     addProviderTiles(basemap_provider) %>%
     addPolygons(
       fillColor = ~fill_hex,
@@ -289,10 +286,7 @@ build_comparison_map <- function(df, value_col, legend_title, income = FALSE) {
   ) %>%
     lapply(HTML)
 
-  leaflet(
-    df,
-    options = leafletOptions(scrollWheelZoom = FALSE)
-  ) %>%
+  leaflet(df) %>%
     addProviderTiles(basemap_provider) %>%
     addPolygons(
       fillColor = ~fill_hex,
@@ -990,10 +984,7 @@ server <- function(input, output, session) {
 
     labels <- make_hover_labels(df)
 
-    leaflet(
-      df,
-      options = leafletOptions(scrollWheelZoom = FALSE)
-    ) %>%
+    leaflet(df) %>%
       addProviderTiles(basemap_provider) %>%
       addPolygons(
         fillColor = ~pal(mean_inc),
@@ -1032,10 +1023,7 @@ server <- function(input, output, session) {
 
     labels <- make_hover_labels(df)
 
-    leaflet(
-      df,
-      options = leafletOptions(scrollWheelZoom = FALSE)
-    ) %>%
+    leaflet(df) %>%
       addProviderTiles(basemap_provider) %>%
       addPolygons(
         fillColor = ~pal_hri(HRI2020),
@@ -1068,10 +1056,7 @@ server <- function(input, output, session) {
 
     labels <- make_hover_labels(df)
 
-    leaflet(
-      df,
-      options = leafletOptions(scrollWheelZoom = FALSE)
-    ) %>%
+    leaflet(df) %>%
       addProviderTiles(basemap_provider) %>%
       addPolygons(
         fillColor = ~pal_inc(mean_inc),
