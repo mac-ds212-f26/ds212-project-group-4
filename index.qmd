@@ -38,6 +38,11 @@ GLOBAL_RANDOM_SEED <- 123
 LOCAL_RANDOM_SEED <- 1L
 MIN_TRACTS <- 6
 DEFAULT_SIGNIFICANCE_THRESHOLD <- 0.05
+LOCATOR_MIN_ZOOM <- 3
+LOCATOR_MAX_ZOOM <- 6
+CITY_MIN_ZOOM <- 9
+CITY_MAX_ZOOM <- 13
+
 ```
 
 ## Project Presentation
@@ -246,7 +251,15 @@ locator_sf <- st_transform(locator_sf, 4326)
 #| label: fig-coverage
 #| fig-cap: "Geographical coverage of the dataset"
 
-leaflet(locator_sf, height = 420) %>%
+leaflet(
+  locator_sf,
+  height = 420,
+  options = leafletOptions(
+    minZoom = LOCATOR_MIN_ZOOM,
+    maxZoom = LOCATOR_MAX_ZOOM,
+    scrollWheelZoom = FALSE
+  )
+) %>%
   addProviderTiles("Esri.WorldGrayCanvas") %>%
   addCircleMarkers(
     radius = 6,
@@ -347,7 +360,15 @@ build_report_map <- function(df, colors, labels, height = 500) {
   df$fill_hex <- as.character(colors[keep])
   labels <- labels[keep]
 
-  leaflet(df, height = height) %>%
+  leaflet(
+    df,
+    height = height,
+    options = leafletOptions(
+      minZoom = CITY_MIN_ZOOM,
+      maxZoom = CITY_MAX_ZOOM,
+      scrollWheelZoom = FALSE
+    )
+  ) %>%
     addProviderTiles(basemap_provider) %>%
     addPolygons(
       fillColor = ~fill_hex,
